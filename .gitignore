@@ -1,0 +1,12 @@
+.claude/
+.vs/
+.build/
+bin/
+obj/
+.env
+*.db
+*.dll
+*.exe
+*.user
+build/
+StudyPlanner/appsettings.json

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - StudyPlanner</title>
+    <meta name="description" content="StudyPlanner - Your smart academic companion for managing modules, tasks, schedules, and progress." />
+    <script type="importmap"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="~/images/logo.svg" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/modern.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/StudyPlanner.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <script>(function(){var t=localStorage.getItem('sp-theme')||'light';document.documentElement.setAttribute('data-theme',t);})();</script>
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+            <div class="container-fluid">
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">StudyPlanner</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                    <ul class="navbar-nav flex-grow-1">
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container">
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted">
+        <div class="container">
+            &copy; 2026 - StudyPlanner - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+        </div>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+
+    <!-- AI StudyBot Chat Widget -->
+    <div id="studybot-fab" onclick="toggleChat()" title="Ask StudyBot">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a7 7 0 0 1 7 7c0 3-2 5.5-4 7l-3 3.5L9 16c-2-1.5-4-4-4-7a7 7 0 0 1 7-7z"/>
+            <circle cx="10" cy="9" r="1" fill="white"/>
+            <circle cx="14" cy="9" r="1" fill="white"/>
+            <path d="M9 12s1.5 2 3 2 3-2 3-2"/>
+        </svg>
+    </div>
+
+    <div id="studybot-panel" class="studybot-hidden">
+        <div id="studybot-header">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#6C5CE7,#a78bfa);display:flex;align-items:center;justify-content:center;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2a7 7 0 0 1 7 7c0 3-2 5.5-4 7l-3 3.5L9 16c-2-1.5-4-4-4-7a7 7 0 0 1 7-7z"/>
+                        <circle cx="10" cy="9" r="1" fill="white"/>
+                        <circle cx="14" cy="9" r="1" fill="white"/>
+                    </svg>
+                </div>
+                <div>
+                    <strong style="font-size:14px;">StudyBot</strong>
+                    <div style="font-size:11px;opacity:0.8;">AI Study Assistant</div>
+                </div>
+            </div>
+            <button onclick="toggleChat()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;padding:0;line-height:1;">✕</button>
+        </div>
+
+        <div id="studybot-messages">
+            <div class="studybot-msg bot">
+                👋 Hi! I'm <strong>StudyBot</strong>, your AI study assistant. Ask me anything about study techniques, planning, or your coursework!
+            </div>
+        </div>
+
+        <div id="studybot-input-area">
+            <input type="text" id="studybot-input" placeholder="Ask StudyBot anything..." onkeydown="if(event.key==='Enter')sendChat()" autocomplete="off" />
+            <button onclick="sendChat()" id="studybot-send">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        function toggleChat() {
+            var panel = document.getElementById('studybot-panel');
+            var fab = document.getElementById('studybot-fab');
+            panel.classList.toggle('studybot-hidden');
+            fab.classList.toggle('studybot-fab-hidden');
+            if (!panel.classList.contains('studybot-hidden')) {
+                document.getElementById('studybot-input').focus();
+            }
+        }
+
+        async function sendChat() {
+            var input = document.getElementById('studybot-input');
+            var message = input.value.trim();
+            if (!message) return;
+
+            // Show user message
+            appendMessage(message, 'user');
+            input.value = '';
+            input.disabled = true;
+
+            // Show typing indicator
+            var typingId = 'typing-' + Date.now();
+            var messagesDiv = document.getElementById('studybot-messages');
+            var typingEl = document.createElement('div');
+            typingEl.className = 'studybot-msg bot';
+            typingEl.id = typingId;
+            typingEl.innerHTML = '<span class="studybot-think-wrap"><span class="studybot-think-label">Thinking</span><span class="studybot-typing"><span></span><span></span><span></span></span></span>';
+            messagesDiv.appendChild(typingEl);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+            const ctrl = new AbortController();
+            const fetchTimeout = setTimeout(() => ctrl.abort(), 15000);
+            try {
+                var response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message }),
+                    signal: ctrl.signal
+                });
+                clearTimeout(fetchTimeout);
+                var te = document.getElementById(typingId);
+                if (te) te.remove();
+                if (!response.ok) {
+                    appendMessage("Sorry, something went wrong. Please try again.", 'bot');
+                } else {
+                    var data = await response.json();
+                    appendMessage(data.reply || "I didn't get a response. Please try again.", 'bot');
+                }
+            } catch (err) {
+                clearTimeout(fetchTimeout);
+                var te2 = document.getElementById(typingId);
+                if (te2) te2.remove();
+                appendMessage(err.name === 'AbortError' ? "Response timed out. Please try again." : "Sorry, I couldn't connect. Please try again.", 'bot');
+            }
+
+            input.disabled = false;
+            input.focus();
+        }
+
+        // ── auto back-button ──────────────────────────────────────────
+        (function () {
+            var path = window.location.pathname.toLowerCase().replace(/\/$/, '') || '/';
+            var noBack = ['', '/', '/home', '/home/index', '/task', '/task/index',
+                          '/module', '/module/index', '/modulematerial/selectmodule',
+                          '/progress', '/progress/index', '/studyschedule', '/studyschedule/index',
+                          '/calendar', '/calendar/index', '/settings', '/settings/index',
+                          '/reminder', '/reminder/index', '/syllabus', '/syllabus/index',
+                          '/account/login', '/account/register',
+                          '/semesterscheduler', '/semesterscheduler/index'];
+            if (noBack.indexOf(path) !== -1) return;
+            var topbar = document.querySelector('.wire-topbar');
+            if (!topbar || topbar.querySelector('.back-btn')) return;
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'back-btn';
+            btn.onclick = function () { history.back(); };
+            btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg> Back';
+            topbar.insertBefore(btn, topbar.firstChild);
+        }());
+
+        function appendMessage(text, type) {
+            var messagesDiv = document.getElementById('studybot-messages');
+            var el = document.createElement('div');
+            el.className = 'studybot-msg ' + type;
+            messagesDiv.appendChild(el);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+            if (type !== 'bot' || !text) {
+                el.textContent = text || '';
+                return;
+            }
+
+            // Type character by character, pausing naturally at sentence endings
+            var i = 0;
+            function typeNext() {
+                if (i >= text.length) return;
+                var ch = text.charAt(i);
+                el.textContent += ch;
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                var next = text.charAt(i + 1);
+                var delay = 13;
+                if ((ch === '.' || ch === '!' || ch === '?') && (next === ' ' || next === '')) {
+                    delay = 520; // pause between sentences — feels like a new thought
+                } else if (ch === ',' || ch === ';' || ch === ':') {
+                    delay = 140; // brief breath at commas
+                }
+                i++;
+                setTimeout(typeNext, delay);
+            }
+            typeNext();
+        }
+    </script>
+</body>
+</html>

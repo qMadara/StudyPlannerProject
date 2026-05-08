@@ -1,0 +1,1238 @@
+@model StudyPlanner.Models.TaskItem
+
+@{
+    ViewData["Title"] = "Study Task";
+    var material       = ViewBag.RelatedMaterial as StudyPlanner.Models.ModuleMaterial;
+    var bestAttempt    = ViewBag.BestQuizAttempt as StudyPlanner.Models.TaskQuizAttempt;
+    var moduleName     = ViewBag.ModuleName as string ?? "Unknown Module";
+    var slideImageUrls = ViewBag.SlideImageUrls as string[] ?? Array.Empty<string>();
+
+    bool isNotStarted = Model.Status == "Not Started" || string.IsNullOrEmpty(Model.Status);
+    bool isInProgress = Model.Status == "In Progress"  || Model.Status == "Active";
+    bool isCompleted  = Model.Status == "Completed";
+
+    string priorityColor = Model.Priority switch {
+        "Very High" => "#ef4444", "High" => "#f97316",
+        "Medium"    => "#eab308", _      => "#22c55e"
+    };
+    string panelBg     = isCompleted ? "#f0fdf4" : isInProgress ? "#fefce8" : "#f8fafc";
+    string panelBorder = isCompleted ? "#86efac" : isInProgress ? "#fde047" : "#e2e8f0";
+    string statusColor = isCompleted ? "#166534" : isInProgress ? "#854d0e" : "#475569";
+
+    // ── Material helpers ───────────────────────────────────────────────────────
+    string rawText = material?.RawText ?? "";
+    bool   hasText = !string.IsNullOrWhiteSpace(rawText);
+    string preview = hasText && rawText.Length > 1400 ? rawText.Substring(0, 1400) : rawText;
+
+    // Real slide image previews take priority over text-based view
+    bool hasSlidePreviews = slideImageUrls.Length > 0;
+    int  totalSlides      = slideImageUrls.Length;
+
+    // PPTX file saved on disk?
+    bool hasPptFile = !string.IsNullOrEmpty(material?.FilePath) &&
+                      (material!.FilePath!.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase) ||
+                       material!.FilePath!.EndsWith(".ppt",  StringComparison.OrdinalIgnoreCase));
+
+    // ── Word document detection ────────────────────────────────────────────────
+    bool isWordDoc  = !string.IsNullOrEmpty(material?.FilePath) &&
+                      (material!.FilePath!.EndsWith(".docx", StringComparison.OrdinalIgnoreCase) ||
+                       material!.FilePath!.EndsWith(".doc",  StringComparison.OrdinalIgnoreCase));
+    bool hasWordFile = isWordDoc; // same condition, used for download button
+
+    // ── Key-info extraction for assignment briefs ──────────────────────────────
+    var docKeyInfo = new Dictionary<string, string>();
+    var docLines   = new List<(string Kind, string Text)>();
+
+    // ── Assignment / exercise detection (set by controller, used for UI branching) ──
+    bool isAssignmentMaterial = ViewBag.IsAssignmentMaterial is bool ab && ab;
+    bool isExerciseMaterial   = ViewBag.IsExerciseMaterial   is bool eb && eb;
+
+    // Existing AI guidance for this task
+    var guidance         = ViewBag.Guidance as StudyPlanner.Models.TaskGuidance;
+    bool hasGuidance     = guidance != null && !string.IsNullOrWhiteSpace(guidance.GuidanceText);
+
+    // Parse guidance text into sections for display
+    var guidanceSections = new List<(string Heading, string Body)>();
+    var checklistItems   = new List<string>();
+    if (hasGuidance)
+    {
+        var parts = guidance!.GuidanceText.Split(new[] { "\n## " }, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var part in parts)
+        {
+            var clean = part.TrimStart('#', ' ').Trim();
+            var nl    = clean.IndexOf('\n');
+            if (nl > 0)
+            {
+                var heading = clean.Substring(0, nl).Trim();
+                var body    = clean.Substring(nl + 1).Trim();
+                guidanceSections.Add((heading, body));
+
+                // Collect checklist items from the SUBMISSION CHECKLIST section
+                if (heading.Contains("CHECKLIST", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var ln in body.Split('\n'))
+                    {
+                        var t = ln.Trim();
+                        if (t.StartsWith("- [ ]", StringComparison.OrdinalIgnoreCase))
+                            checklistItems.Add(t.Substring(5).Trim());
+                        else if (t.StartsWith("- [x]", StringComparison.OrdinalIgnoreCase))
+                            checklistItems.Add(t.Substring(5).Trim());
+                    }
+                }
+            }
+        }
+    }
+
+    if (isWordDoc && hasText)
+    {
+        // Try to pull highlighted metadata from the document text
+        var kfPatterns = new (string Label, string Pat)[]
+        {
+            ("Deadline",          @"(?:deadline|due\s*date|submission\s*date|hand.?in(?:\s*date)?)\s*[:\-]\s*(.+)"),
+            ("Weighting",         @"(?:weighting|worth|marks?\s*(?:available)?)\s*[:\-]\s*(.+)"),
+            ("Word Count",        @"(?:word\s*(?:count|limit)|maximum\s*words?)\s*[:\-]\s*(.+)"),
+            ("Assessment Type",   @"(?:assessment\s*type|type\s*of\s*(?:assessment|work))\s*[:\-]\s*(.+)"),
+            ("Module",            @"(?:module\s*(?:name|code|title)?)\s*[:\-]\s*(.{3,60})"),
+            ("Submission",        @"(?:submission\s*method|submit\s*(?:via|through|to)?|how\s*to\s*submit)\s*[:\-]\s*(.+)"),
+            ("Learning Outcomes", @"(?:learning\s*outcomes?|aims?\s*and\s*objectives?)\s*[:\-]\s*(.+)"),
+        };
+        foreach (var (lbl, pat) in kfPatterns)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(rawText, pat,
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+                System.Text.RegularExpressions.RegexOptions.Multiline);
+            if (m.Success)
+            {
+                // Take only the first line of the matched value
+                var val = m.Groups[1].Value.Trim().Split('\n')[0].Trim();
+                if (!string.IsNullOrWhiteSpace(val) && val.Length > 1 && val.Length < 200)
+                    docKeyInfo[lbl] = val;
+            }
+        }
+
+        // Parse document lines with display-type hints
+        foreach (var rawLine in rawText.Split('\n'))
+        {
+            var line = rawLine.TrimEnd('\r').Trim();
+            if (string.IsNullOrWhiteSpace(line)) continue;
+
+            string kind;
+            if (line.Length <= 80 && line.ToUpper() == line && line.Any(char.IsLetter) && !line.EndsWith("."))
+                kind = "h2"; // ALL-CAPS short line = major heading
+            else if (line.Length < 90 &&
+                     System.Text.RegularExpressions.Regex.IsMatch(line,
+                         @"^(Introduction|Overview|Background|Objectives?|Learning Outcomes?|Assessment|Marking|Submission|Requirements?|Deliverables?|Criteria|References?|Conclusion|Methodology|Module Details?|Summary|Purpose|Aims?|Scope|Section|Part|Chapter)\b",
+                         System.Text.RegularExpressions.RegexOptions.IgnoreCase) &&
+                     !line.EndsWith(","))
+                kind = "h3"; // Known structural keyword at line start
+            else if (line.StartsWith("- ") || line.StartsWith("* ") || line.StartsWith("• ") ||
+                     System.Text.RegularExpressions.Regex.IsMatch(line, @"^\d+[\.\)]\s+\w"))
+                kind = "bullet";
+            else if (System.Text.RegularExpressions.Regex.IsMatch(line, @"^[A-Za-z][^.]{2,50}:\s*.{2,}$") &&
+                     line.Length < 140 && !line.StartsWith("http"))
+                kind = "kv"; // Key: Value line
+            else
+                kind = "para";
+
+            docLines.Add((kind, line));
+        }
+    }
+}
+
+<style>
+    header, footer { display: none; }
+
+    /* ── shared card shell ── */
+    .sd-card {
+        background: var(--sp-surface); border: 1px solid var(--sp-border);
+        border-radius: 14px; padding: 22px 26px; margin-bottom: 16px;
+    }
+    .sd-section-label {
+        font-size: 11px; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.7px; color: var(--sp-text-secondary); margin: 0 0 12px;
+    }
+
+    /* ── task header ── */
+    .sd-title-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+    .sd-title     { font-size:22px; font-weight:800; color:var(--sp-text); margin:0; flex:1; min-width:0; }
+    .sd-badges    { display:flex; gap:8px; flex-wrap:wrap; flex-shrink:0; }
+    .sd-badge     { display:inline-block; padding:3px 11px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap; }
+    .sd-meta-row  { display:flex; gap:24px; flex-wrap:wrap; margin-top:12px; }
+    .sd-meta-item label { display:block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--sp-text-secondary); margin-bottom:2px; }
+    .sd-meta-item span  { font-size:13px; font-weight:600; color:var(--sp-text); }
+
+    /* ── status panel ── */
+    .sd-status-panel { border-radius:12px; padding:16px 20px; margin-bottom:16px; }
+    .sd-status-top   { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+    .sd-stepper      { display:flex; align-items:center; }
+    .sd-step         { display:flex; flex-direction:column; align-items:center; min-width:60px; }
+    .sd-step-circle  { width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#fff; }
+    .sd-step-label   { font-size:10px; font-weight:600; margin-top:4px; text-align:center; }
+    .sd-step-line    { flex:1; height:3px; margin-bottom:16px; }
+
+    /* ── shared buttons ── */
+    .sd-btn { display:inline-flex; align-items:center; gap:6px; padding:10px 20px; border-radius:9px; font-size:14px; font-weight:700; border:none; cursor:pointer; text-decoration:none; transition:opacity 0.15s; }
+    .sd-btn:hover { opacity:0.87; text-decoration:none; }
+    .sd-btn.primary { background:var(--sp-primary); color:#fff; }
+    .sd-btn.success { background:#16a34a; color:#fff; }
+    .sd-btn.reset   { background:#fff; color:#475569; border:1px solid #cbd5e1; }
+    .sd-btn.quiz    { background:#7c3aed; color:#fff; }
+    .sd-btn.ghost   { background:var(--sp-surface); color:var(--sp-text-secondary); border:1px solid var(--sp-border); }
+
+    /* ── view-mode toggle pills ── */
+    .vtb-wrap { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+    .vtb-wrap span { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--sp-text-secondary); }
+    .vtb-btn { padding:5px 14px; border-radius:20px; border:1px solid var(--sp-border); background:var(--sp-bg); color:var(--sp-text-secondary); font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s; }
+    .vtb-btn:hover { border-color:var(--sp-primary); color:var(--sp-primary); }
+    .vtb-btn.vtb-active { background:var(--sp-primary); color:#fff; border-color:var(--sp-primary); }
+
+    /* ── normal text box ── */
+    .sd-text-box { background:var(--sp-bg); border:1px solid var(--sp-border); border-radius:10px; padding:16px 18px; font-size:13px; line-height:1.75; color:var(--sp-text); white-space:pre-wrap; word-break:break-word; overflow:hidden; max-height:320px; transition:max-height 0.35s ease; }
+    .sd-text-box.expanded { max-height:9999px; }
+    .sd-show-btn { background:none; border:none; color:var(--sp-primary); font-size:13px; font-weight:700; cursor:pointer; padding:8px 0 0; display:inline-block; }
+
+    /* ── no-preview banner ── */
+    .sd-no-preview {
+        background: #fefce8; border: 1px solid #fde047; border-radius: 10px;
+        padding: 18px 20px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .sd-no-preview p { margin: 0; font-size: 13px; color: #854d0e; font-weight: 500; }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       POWERPOINT IMAGE VIEWER
+       ═══════════════════════════════════════════════════════════════════════ */
+
+    .ppt-shell {
+        background: #111827; border-radius: 12px;
+        border: 1px solid #1f2937;
+        /* Fixed-height shell — like PowerPoint */
+        display: flex; flex-direction: column;
+        height: 78vh; min-height: 520px;
+        overflow: hidden;
+    }
+    .ppt-topbar {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 9px 14px; background: #0d1117;
+        border-bottom: 1px solid #1f2937; flex-wrap: wrap; gap: 8px;
+        flex-shrink: 0; /* never shrinks — stays at top */
+    }
+    .ppt-topbar-info { display:flex; align-items:center; gap:8px; font-size:13px; color:#9ca3af; font-weight:600; }
+    .ppt-download-btn {
+        display: inline-flex; align-items: center; gap: 5px;
+        background: #374151; color: #e5e7eb; border: 1px solid #4b5563;
+        border-radius: 8px; padding: 5px 12px; font-size: 12px; font-weight: 700;
+        text-decoration: none; transition: all 0.15s;
+    }
+    .ppt-download-btn:hover { background:#4b5563; color:#fff; text-decoration:none; }
+
+    /* body: fills all remaining height between topbar and notes */
+    .ppt-body {
+        display: flex;
+        flex: 1;        /* grow to fill the shell */
+        min-height: 0;  /* critical: lets flex children shrink below content size */
+        overflow: hidden;
+    }
+
+    /* ── left thumbnail strip — scrolls independently ── */
+    .ppt-thumbs {
+        width: 170px; min-width: 170px;
+        background: #0d1117;
+        overflow-y: auto;   /* THIS panel scrolls, not the page */
+        overflow-x: hidden;
+        padding: 10px 8px;
+        display: flex; flex-direction: column; gap: 8px;
+        border-right: 1px solid #1f2937;
+        flex-shrink: 0;
+        /* height is inherited from .ppt-body via flex row stretch */
+    }
+    /* thin dark scrollbar to match the theme */
+    .ppt-thumbs::-webkit-scrollbar              { width: 4px; }
+    .ppt-thumbs::-webkit-scrollbar-track        { background: transparent; }
+    .ppt-thumbs::-webkit-scrollbar-thumb        { background: #374151; border-radius: 2px; }
+    .ppt-thumbs::-webkit-scrollbar-thumb:hover  { background: #4b5563; }
+
+    .ppt-thumb {
+        cursor: pointer; border-radius: 5px; overflow: hidden;
+        border: 2px solid transparent; transition: border-color 0.15s, transform 0.1s;
+        flex-shrink: 0; /* thumbnails never squish vertically */
+    }
+    .ppt-thumb:hover      { border-color: #4b5563; transform: scale(1.02); }
+    .ppt-thumb.ppt-active { border-color: #7c3aed; box-shadow: 0 0 0 1px #7c3aed; }
+    .ppt-thumb-num {
+        font-size: 9px; font-weight: 700; color: #6b7280;
+        padding: 2px 5px 1px; background: #0d1117; display: block;
+    }
+    /* thumbnail image wrapper */
+    .ppt-thumb-img { aspect-ratio: 16/9; overflow: hidden; background: #1f2937; display: block; }
+    .ppt-thumb-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* ── right: slide stage — scrolls independently ── */
+    .ppt-stage {
+        flex: 1;
+        display: flex; flex-direction: column;
+        align-items: center; padding: 20px 16px 20px;
+        gap: 14px;
+        background: #1c1c2e;
+        min-width: 0;
+        min-height: 0;   /* allows the stage to shrink within .ppt-body */
+        overflow-y: auto; /* stage scrolls if slide is very large */
+    }
+    .ppt-stage::-webkit-scrollbar             { width: 4px; }
+    .ppt-stage::-webkit-scrollbar-track       { background: transparent; }
+    .ppt-stage::-webkit-scrollbar-thumb       { background: #374151; border-radius: 2px; }
+    .ppt-slide-wrap {
+        width: 100%; max-width: 660px;
+        border-radius: 8px; overflow: hidden;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+        background: #000; flex-shrink: 0;
+    }
+    .ppt-slide-wrap img {
+        width: 100%; height: auto; display: block;
+        border-radius: 8px;
+    }
+    .ppt-hidden { display: none !important; }
+
+    /* ── navigation bar ── */
+    .ppt-nav { display:flex; align-items:center; gap:10px; }
+    .ppt-nav-btn {
+        background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+        color: #e5e7eb; padding: 6px 16px; border-radius: 8px;
+        font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+    }
+    .ppt-nav-btn:hover:not(:disabled) { background:rgba(255,255,255,0.16); color:#fff; }
+    .ppt-nav-btn:disabled { opacity:0.22; cursor:default; }
+    .ppt-nav-info { color:rgba(255,255,255,0.5); font-size:13px; font-weight:600; min-width:68px; text-align:center; }
+
+    /* ── notes / footer strip — fixed at bottom ── */
+    .ppt-notes { background:#0d1117; border-top:1px solid #1f2937; padding:10px 16px; flex-shrink:0; }
+    .ppt-notes-lbl  { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6b7280; margin-bottom:3px; }
+    .ppt-notes-text { font-size:13px; color:#9ca3af; line-height:1.55; }
+
+    @@media (max-width:640px) {
+        .ppt-shell  { height:92vh; min-height:400px; }
+        .ppt-thumbs { width:88px; min-width:88px; padding:6px 4px; gap:5px; }
+        .ppt-stage  { padding:10px 8px; }
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       FULLSCREEN SLIDE OVERLAY
+       ═══════════════════════════════════════════════════════════════════════ */
+    .fs-overlay {
+        display: none;
+        position: fixed; inset: 0; z-index: 10000;
+        background: rgba(6, 6, 12, 0.97);
+        flex-direction: column;
+        align-items: center; justify-content: center;
+    }
+    .fs-overlay.fs-active { display: flex; }
+
+    .fs-topbar {
+        position: absolute; top: 0; left: 0; right: 0;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 14px 20px;
+        background: linear-gradient(to bottom, rgba(0,0,0,0.72) 0%, transparent 100%);
+        z-index: 1; pointer-events: none;
+    }
+    .fs-topbar > * { pointer-events: auto; }
+
+    .fs-back-btn {
+        display: inline-flex; align-items: center; gap: 7px;
+        background: rgba(255,255,255,0.13); border: 1px solid rgba(255,255,255,0.28);
+        color: #fff; border-radius: 9px; padding: 8px 18px;
+        font-size: 14px; font-weight: 700; cursor: pointer;
+        transition: background 0.15s; backdrop-filter: blur(6px);
+    }
+    .fs-back-btn:hover { background: rgba(255,255,255,0.24); }
+
+    .fs-counter {
+        font-size: 14px; font-weight: 700; color: rgba(255,255,255,0.8);
+        background: rgba(0,0,0,0.45); border-radius: 20px; padding: 5px 16px;
+        backdrop-filter: blur(6px);
+    }
+
+    .fs-slide-area {
+        display: flex; align-items: center; justify-content: center;
+        width: 100%; height: 100%;
+        padding: 72px 76px 56px; box-sizing: border-box;
+    }
+    .fs-slide-area img {
+        max-width: 100%; max-height: 100%; object-fit: contain;
+        border-radius: 6px;
+        box-shadow: 0 24px 80px rgba(0,0,0,0.75);
+        user-select: none; -webkit-user-drag: none;
+    }
+
+    .fs-prev-btn, .fs-next-btn {
+        position: absolute; top: 50%; transform: translateY(-50%);
+        background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22);
+        color: #fff; border-radius: 50%; width: 50px; height: 50px;
+        font-size: 24px; line-height: 1; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        transition: all 0.15s; backdrop-filter: blur(4px); z-index: 1;
+    }
+    .fs-prev-btn { left: 14px; }
+    .fs-next-btn { right: 14px; }
+    .fs-prev-btn:hover:not(:disabled), .fs-next-btn:hover:not(:disabled) {
+        background: rgba(255,255,255,0.22); transform: translateY(-50%) scale(1.1);
+    }
+    .fs-prev-btn:disabled, .fs-next-btn:disabled { opacity: 0.18; cursor: default; }
+
+    /* zoom-in cursor on the clickable slide wraps */
+    .ppt-slide-wrap { cursor: zoom-in; }
+
+    @@media (max-width:640px) {
+        .fs-slide-area { padding: 60px 10px 50px; }
+        .fs-prev-btn   { left: 4px; }
+        .fs-next-btn   { right: 4px; }
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       WORD DOCUMENT READER
+       ═══════════════════════════════════════════════════════════════════════ */
+    .doc-reader { background: var(--sp-bg); border: 1px solid var(--sp-border); border-radius: 10px; overflow: hidden; }
+    .doc-toolbar { display:flex; align-items:center; justify-content:space-between; padding:10px 16px; background: var(--sp-surface); border-bottom: 1px solid var(--sp-border); }
+    .doc-toolbar-title { font-size:12px; font-weight:700; color:var(--sp-text-secondary); text-transform:uppercase; letter-spacing:0.5px; }
+    .doc-download-btn { display:inline-flex; align-items:center; gap:5px; background:#374151; color:#e5e7eb; border:1px solid #4b5563; border-radius:8px; padding:5px 12px; font-size:12px; font-weight:700; text-decoration:none; transition:all 0.15s; }
+    .doc-download-btn:hover { background:#4b5563; color:#fff; text-decoration:none; }
+    .doc-key-info { background:linear-gradient(135deg,#ede9fe 0%,#dbeafe 100%); border:1px solid #c4b5fd; border-radius:10px; padding:16px 20px; margin:16px; }
+    .doc-key-info-title { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#6c5ce7; margin-bottom:12px; display:flex; align-items:center; gap:6px; }
+    .doc-key-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
+    .doc-key-item { background:rgba(255,255,255,0.7); border-radius:8px; padding:10px 14px; }
+    .doc-key-item-lbl { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#6c5ce7; margin-bottom:3px; }
+    .doc-key-item-val { font-size:13px; font-weight:600; color:#1e1b4b; line-height:1.4; }
+    .doc-content { padding:20px; max-height:520px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+    .doc-content::-webkit-scrollbar { width:4px; }
+    .doc-content::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:2px; }
+    .doc-h2 { font-size:16px; font-weight:800; color:var(--sp-text); margin:10px 0 2px; border-bottom:2px solid #e2e8f0; padding-bottom:4px; }
+    .doc-h3 { font-size:14px; font-weight:700; color:#6c5ce7; margin:8px 0 2px; }
+    .doc-para { font-size:13px; line-height:1.7; color:var(--sp-text); }
+    .doc-bullet { font-size:13px; line-height:1.65; color:var(--sp-text); padding-left:18px; position:relative; }
+    .doc-bullet::before { content:"•"; position:absolute; left:4px; color:#6c5ce7; font-weight:700; }
+    .doc-kv { font-size:13px; line-height:1.6; color:var(--sp-text); }
+    .doc-kv strong { color:#6c5ce7; }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       ASSIGNMENT GUIDANCE
+       ═══════════════════════════════════════════════════════════════════════ */
+    .ag-banner { display:flex; align-items:flex-start; gap:14px; background:linear-gradient(135deg,#fdf4ff 0%,#eff6ff 100%); border:1px solid #e9d5ff; border-radius:12px; padding:18px 20px; margin-bottom:16px; }
+    .ag-icon   { font-size:28px; flex-shrink:0; line-height:1; }
+    .ag-banner-title { font-size:15px; font-weight:800; color:#6c5ce7; margin:0 0 4px; }
+    .ag-banner-sub   { font-size:13px; color:#7c3aed; margin:0 0 14px; line-height:1.55; }
+    .ag-generate-btn { display:inline-flex; align-items:center; gap:7px; background:#7c3aed; color:#fff; border:none; border-radius:9px; padding:10px 20px; font-size:14px; font-weight:700; cursor:pointer; transition:opacity 0.15s; text-decoration:none; }
+    .ag-generate-btn:hover { opacity:0.88; color:#fff; text-decoration:none; }
+    .ag-generate-btn:disabled { opacity:0.55; cursor:not-allowed; }
+    .ag-regen-btn { display:inline-flex; align-items:center; gap:6px; background:var(--sp-surface); color:var(--sp-text-secondary); border:1px solid var(--sp-border); border-radius:9px; padding:8px 16px; font-size:13px; font-weight:700; cursor:pointer; transition:all 0.15s; }
+    .ag-regen-btn:hover { border-color:var(--sp-primary); color:var(--sp-primary); }
+
+    .ag-section { border:1px solid var(--sp-border); border-radius:10px; overflow:hidden; margin-bottom:12px; }
+    .ag-section-head { display:flex; align-items:center; gap:9px; padding:11px 16px; background:var(--sp-surface); cursor:pointer; user-select:none; border-bottom:1px solid transparent; }
+    .ag-section-head.open { border-bottom-color:var(--sp-border); }
+    .ag-section-icon  { font-size:16px; flex-shrink:0; }
+    .ag-section-label { font-size:13px; font-weight:700; color:var(--sp-text); flex:1; }
+    .ag-section-arrow { font-size:11px; color:var(--sp-text-secondary); transition:transform 0.2s; }
+    .ag-section-arrow.open { transform:rotate(180deg); }
+    .ag-section-body  { padding:14px 16px; display:none; }
+    .ag-section-body.open { display:block; }
+    .ag-section-body p  { font-size:13px; line-height:1.7; color:var(--sp-text); margin:0 0 6px; }
+    .ag-section-body li { font-size:13px; line-height:1.65; color:var(--sp-text); margin-bottom:4px; }
+    .ag-section-body ol { padding-left:22px; margin:0; }
+    .ag-section-body ul { padding-left:20px; margin:0; }
+
+    /* checklist items */
+    .ag-checklist { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px; }
+    .ag-check-item { display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--sp-border); border-radius:8px; transition:background 0.15s; }
+    .ag-check-item.done { background:#f0fdf4; border-color:#86efac; }
+    .ag-check-item input[type=checkbox] { width:17px; height:17px; margin-top:1px; accent-color:#16a34a; flex-shrink:0; cursor:pointer; }
+    .ag-check-label { font-size:13px; line-height:1.55; color:var(--sp-text); cursor:pointer; }
+    .ag-check-item.done .ag-check-label { text-decoration:line-through; color:var(--sp-text-secondary); }
+    .ag-checklist-progress { font-size:12px; font-weight:700; color:var(--sp-text-secondary); margin-bottom:10px; }
+
+    /* ── quiz score circle ── */
+    .sd-score-circle { width:68px; height:68px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:800; color:#fff; flex-shrink:0; }
+    .sd-score-pct { font-size:20px; line-height:1; }
+    .sd-score-lbl { font-size:9px; font-weight:700; opacity:0.85; margin-top:1px; }
+
+    /* ── bottom row ── */
+    .sd-bottom    { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding-top:4px; }
+    .sd-secondary { display:flex; gap:14px; }
+    .sd-secondary a { font-size:12px; font-weight:600; color:var(--sp-text-secondary); text-decoration:none; }
+    .sd-secondary a:hover { color:var(--sp-text); text-decoration:underline; }
+    .sd-secondary a.danger { color:#ef4444; }
+</style>
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home"           asp-action="Index"        class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module"         asp-action="Index"        class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task"           asp-action="Index"        class="wire-nav-item active">Tasks</a>
+            <a asp-controller="StudySchedule"  asp-action="Index"        class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress"       asp-action="Index"        class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder"       asp-action="Index"        class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar"       asp-action="Index"        class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings"       asp-action="Index"        class="wire-nav-item">Settings</a>
+        </nav>
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Study Task <span class="task-topbar-module-tag">@moduleName</span></h2>
+        </div>
+
+        <div class="page-container" style="max-width:900px;">
+
+            @if (TempData["Error"] != null)
+            {
+                <div style="background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;padding:12px 18px;border-radius:10px;margin-bottom:14px;font-size:13px;font-weight:600;">
+                    ⚠️ @TempData["Error"]
+                </div>
+            }
+
+            @* ══════════════════════════════════════════
+               1. TASK SUMMARY
+               ══════════════════════════════════════════ *@
+            <div class="sd-card">
+                <div class="sd-title-row">
+                    <h2 class="sd-title">@Model.Title</h2>
+                    <div class="sd-badges">
+                        <span class="sd-badge" style="background:@(priorityColor)22; color:@priorityColor; border:1px solid @(priorityColor)44;">@Model.Priority</span>
+                        <span class="sd-badge" style="background:@(isCompleted?"#dcfce7":isInProgress?"#fef9c3":"#f1f5f9"); color:@statusColor;">
+                            @(isCompleted ? "✅ Completed" : isInProgress ? "⏳ In Progress" : "🔲 Not Started")
+                        </span>
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <p style="margin:6px 0 10px; color:var(--sp-text-secondary); line-height:1.65; font-size:14px;">@Model.Description</p>
+                }
+                <div class="sd-meta-row">
+                    <div class="sd-meta-item"><label>Due Date</label><span>@Model.DueDate.ToString("dd MMM yyyy")</span></div>
+                    <div class="sd-meta-item"><label>Module</label><span>@moduleName</span></div>
+                    <div class="sd-meta-item"><label>Created</label><span>@Model.CreatedAt.ToString("dd MMM yyyy")</span></div>
+                </div>
+            </div>
+
+            @* ══════════════════════════════════════════
+               2. PROGRESS / STATUS CONTROLS
+               ══════════════════════════════════════════ *@
+            <div class="sd-status-panel" style="background:@panelBg; border:1px solid @panelBorder;">
+                <div class="sd-status-top">
+                    <div>
+                        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:@statusColor;margin-bottom:3px;">Progress</div>
+                        <div style="font-size:17px;font-weight:800;color:@statusColor;">
+                            @(isCompleted ? "✅ Completed" : isInProgress ? "⏳ In Progress" : "🔲 Not Started")
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        @if (isNotStarted)
+                        {
+                            <form asp-controller="Task" asp-action="UpdateStatus" method="post" style="margin:0;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.TaskItemId" />
+                                <input type="hidden" name="status" value="In Progress" />
+                                <button type="submit" class="sd-btn primary">▶ Start Task</button>
+                            </form>
+                        }
+                        else if (isInProgress)
+                        {
+                            <form asp-controller="Task" asp-action="UpdateStatus" method="post" style="margin:0;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.TaskItemId" />
+                                <input type="hidden" name="status" value="Completed" />
+                                <button type="submit" class="sd-btn success">✓ Mark Completed</button>
+                            </form>
+                            <form asp-controller="Task" asp-action="UpdateStatus" method="post" style="margin:0;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.TaskItemId" />
+                                <input type="hidden" name="status" value="Not Started" />
+                                <button type="submit" class="sd-btn reset">↩ Reset</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form asp-controller="Task" asp-action="UpdateStatus" method="post" style="margin:0;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.TaskItemId" />
+                                <input type="hidden" name="status" value="In Progress" />
+                                <button type="submit" class="sd-btn reset">↩ Re-open</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+                <div class="sd-stepper">
+                    <div class="sd-step">
+                        <div class="sd-step-circle" style="background:#6c5ce7;">1</div>
+                        <div class="sd-step-label" style="color:@(isNotStarted?"#6c5ce7":"#94a3b8");">Not Started</div>
+                    </div>
+                    <div class="sd-step-line" style="background:@(isInProgress||isCompleted?"#6c5ce7":"#e2e8f0");"></div>
+                    <div class="sd-step">
+                        <div class="sd-step-circle" style="background:@(isInProgress||isCompleted?"#6c5ce7":"#e2e8f0");">2</div>
+                        <div class="sd-step-label" style="color:@(isInProgress?"#6c5ce7":"#94a3b8");">In Progress</div>
+                    </div>
+                    <div class="sd-step-line" style="background:@(isCompleted?"#16a34a":"#e2e8f0");"></div>
+                    <div class="sd-step">
+                        <div class="sd-step-circle" style="background:@(isCompleted?"#16a34a":"#e2e8f0");">3</div>
+                        <div class="sd-step-label" style="color:@(isCompleted?"#16a34a":"#94a3b8");">Completed</div>
+                    </div>
+                </div>
+            </div>
+
+            @* ══════════════════════════════════════════
+               3. STUDY MATERIAL
+               ══════════════════════════════════════════ *@
+            @if (material != null)
+            {
+                <div class="sd-card">
+                    <div class="sd-section-label">📄 Study Material</div>
+
+                    @* ── header row: type badge + title + view-mode toggle ── *@
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                            <span style="display:inline-block;background:#ede9fe;color:#6c5ce7;padding:3px 11px;border-radius:20px;font-size:12px;font-weight:700;">@material.MaterialType</span>
+                            <span style="font-size:15px;font-weight:700;color:var(--sp-text);">@material.Title</span>
+                        </div>
+                        @if (hasSlidePreviews)
+                        {
+                            <div class="vtb-wrap">
+                                <span>View:</span>
+                                <button type="button" id="btnNormal" class="vtb-btn vtb-active" onclick="switchView('normal')">📄 Text</button>
+                                <button type="button" id="btnSlide"  class="vtb-btn"            onclick="switchView('ppt')">🖼 Slides (@totalSlides)</button>
+                            </div>
+                        }
+                    </div>
+
+                    @* ── WORD DOCUMENT READER / NORMAL TEXT / SLIDE VIEWER ── *@
+                    @if (isWordDoc && (docLines.Any() || docKeyInfo.Any()))
+                    {
+                        @* ── WORD DOCUMENT READER ── *@
+                        <div class="doc-reader">
+                            <div class="doc-toolbar">
+                                <span class="doc-toolbar-title">📄 Document Reader</span>
+                                @if (hasWordFile && material?.FilePath != null)
+                                {
+                                    <a href="@material.FilePath" download class="doc-download-btn">📥 Download .docx</a>
+                                }
+                            </div>
+
+                            @if (docKeyInfo.Any())
+                            {
+                                <div class="doc-key-info">
+                                    <div class="doc-key-info-title">🔑 Key Assignment Details</div>
+                                    <div class="doc-key-grid">
+                                        @foreach (var kv in docKeyInfo)
+                                        {
+                                            <div class="doc-key-item">
+                                                <div class="doc-key-item-lbl">@kv.Key</div>
+                                                <div class="doc-key-item-val">@kv.Value</div>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+
+                            <div class="doc-content">
+                                @foreach (var (dkind, dtext) in docLines)
+                                {
+                                    if (dkind == "h2")
+                                    {
+                                        <div class="doc-h2">@dtext</div>
+                                    }
+                                    else if (dkind == "h3")
+                                    {
+                                        <div class="doc-h3">@dtext</div>
+                                    }
+                                    else if (dkind == "bullet")
+                                    {
+                                        <div class="doc-bullet">@dtext.TrimStart('-', '*', '•', ' ')</div>
+                                    }
+                                    else if (dkind == "kv")
+                                    {
+                                        int ci = dtext.IndexOf(':');
+                                        if (ci > 0 && ci < dtext.Length - 1)
+                                        {
+                                            <div class="doc-kv"><strong>@dtext.Substring(0, ci + 1)</strong>@dtext.Substring(ci + 1)</div>
+                                        }
+                                        else
+                                        {
+                                            <div class="doc-para">@dtext</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <div class="doc-para">@dtext</div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        @* ── NORMAL TEXT VIEW ── *@
+                        <div id="normalView">
+                            @if (!hasText)
+                            {
+                                <p style="color:var(--sp-text-secondary);font-size:13px;margin:0;">No extracted text available for this material.</p>
+                            }
+                            else
+                            {
+                                <div id="matTextBox" class="sd-text-box">@preview</div>
+                                @if (rawText.Length > 1400)
+                                {
+                                    <button type="button" class="sd-show-btn" id="matToggleBtn" onclick="toggleNormalText()">Show Full Text ▾</button>
+                                }
+                                <div id="matFullText" style="display:none;">@rawText</div>
+                            }
+                        </div>
+
+                        @* ── REAL SLIDE IMAGE VIEWER ── *@
+                        @if (hasSlidePreviews)
+                        {
+                            <div id="pptView" style="display:none;">
+                                <div class="ppt-shell">
+
+                                    @* top bar *@
+                                    <div class="ppt-topbar">
+                                        <div class="ppt-topbar-info">
+                                            🖼 <strong>@totalSlides slides</strong> &nbsp;·&nbsp; @material.Title
+                                        </div>
+                                        @if (hasPptFile)
+                                        {
+                                            <a href="@material.FilePath" download class="ppt-download-btn">📥 Download .pptx</a>
+                                        }
+                                    </div>
+
+                                    @* body: thumbnail strip + slide stage *@
+                                    <div class="ppt-body">
+
+                                        @* LEFT: thumbnails — real slide images *@
+                                        <div class="ppt-thumbs" id="pptThumbs">
+                                            @for (int ti = 0; ti < totalSlides; ti++)
+                                            {
+                                                <div class="ppt-thumb @(ti == 0 ? "ppt-active" : "")"
+                                                     id="pptThumb@(ti)"
+                                                     onclick="pptGoTo(@ti)">
+                                                    <span class="ppt-thumb-num">@(ti + 1)</span>
+                                                    <div class="ppt-thumb-img">
+                                                        <img src="@slideImageUrls[ti]"
+                                                             alt="Slide @(ti+1)"
+                                                             loading="lazy" />
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+
+                                        @* RIGHT: large slide preview + nav *@
+                                        <div class="ppt-stage">
+
+                                            @for (int si = 0; si < totalSlides; si++)
+                                            {
+                                                <div class="ppt-slide-wrap @(si > 0 ? "ppt-hidden" : "")"
+                                                     id="pptSlide@(si)"
+                                                     title="Click to view fullscreen"
+                                                     onclick="openFullscreen(@si)">
+                                                    <img src="@slideImageUrls[si]"
+                                                         alt="Slide @(si + 1)"
+                                                         loading="@(si == 0 ? "eager" : "lazy")" />
+                                                </div>
+                                            }
+
+                                            <div class="ppt-nav">
+                                                <button type="button" class="ppt-nav-btn" id="pptPrev" onclick="pptPrev()" disabled>← Prev</button>
+                                                <span class="ppt-nav-info" id="pptNavInfo">1 / @totalSlides</span>
+                                                <button type="button" class="ppt-nav-btn" id="pptNext" onclick="pptNext()" @(totalSlides <= 1 ? "disabled" : "")>Next →</button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    @* slide number footer *@
+                                    <div class="ppt-notes">
+                                        <div class="ppt-notes-lbl">📌 Current Slide &nbsp;·&nbsp; <span style="font-weight:400;color:#9ca3af;">click slide to fullscreen</span></div>
+                                        <div class="ppt-notes-text" id="pptNotesText">Slide 1 of @totalSlides</div>
+                                    </div>
+
+                                </div>
+
+                                @* ── FULLSCREEN OVERLAY ── *@
+                                <div class="fs-overlay" id="fsOverlay">
+                                    <div class="fs-topbar">
+                                        <button type="button" class="fs-back-btn" onclick="closeFullscreen()">← Back</button>
+                                        <span class="fs-counter" id="fsCounter">Slide 1 of @totalSlides</span>
+                                        <div style="width:90px;"></div>
+                                    </div>
+                                    <div class="fs-slide-area">
+                                        <img id="fsSlideImg" src="" alt="Fullscreen slide" draggable="false" />
+                                    </div>
+                                    <button type="button" class="fs-prev-btn" id="fsPrev" onclick="fsPrev()" disabled>&#8249;</button>
+                                    <button type="button" class="fs-next-btn" id="fsNext" onclick="fsNext()" @(totalSlides <= 1 ? "disabled" : "")>&#8250;</button>
+                                </div>
+                            </div>
+                        }
+                        else if (hasPptFile)
+                        {
+                            @* PPTX uploaded but previews not generated yet *@
+                            <div class="sd-no-preview" style="margin-top:12px;">
+                                <p>📊 Real slide previews have not been generated for this PowerPoint yet.</p>
+                                <p style="font-size:12px;color:#92400e;">
+                                    To generate previews, LibreOffice must be installed on the server.
+                                    <a href="https://www.libreoffice.org/download/libreoffice/" target="_blank"
+                                       style="color:#6c5ce7;font-weight:700;">Download LibreOffice free →</a>
+                                </p>
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                    <form asp-controller="ModuleMaterial" asp-action="GeneratePreviews" method="post" style="margin:0;">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@material.MaterialId" />
+                                        <button type="submit" class="sd-btn primary" style="font-size:13px;padding:8px 16px;">
+                                            ⚙️ Generate Slide Previews
+                                        </button>
+                                    </form>
+                                    <a href="@material.FilePath" download class="sd-btn ghost" style="font-size:13px;padding:8px 16px;">
+                                        📥 Download .pptx
+                                    </a>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="sd-card" style="border-style:dashed;">
+                    <div class="sd-section-label">📄 Study Material</div>
+                    <p style="color:var(--sp-text-secondary);font-size:13px;margin:0;">
+                        No uploaded material is linked to this task.
+                        <a asp-controller="ModuleMaterial" asp-action="Index" asp-route-moduleId="@Model.ModuleId"
+                           style="color:var(--sp-primary);font-weight:600;text-decoration:none;">Upload a file →</a>
+                    </p>
+                </div>
+            }
+
+            @* ══════════════════════════════════════════
+               4. ADAPTIVE SECTION — QUIZ / EXERCISE / ASSIGNMENT GUIDANCE
+               ══════════════════════════════════════════ *@
+            @if (isAssignmentMaterial)
+            {
+                @* ── ASSIGNMENT GUIDANCE ── *@
+                <div class="sd-card">
+                    <div class="sd-section-label">📋 Assignment Guidance</div>
+
+                    @if (!hasGuidance)
+                    {
+                        <div class="ag-banner">
+                            <div class="ag-icon">🎓</div>
+                            <div>
+                                <p class="ag-banner-title">How to Approach This Assignment</p>
+                                <p class="ag-banner-sub">
+                                    The AI will analyse your assignment brief and produce a personalised step-by-step plan,
+                                    marking criteria highlights, common mistakes to avoid, and a submission checklist.
+                                </p>
+                                <form asp-controller="Task" asp-action="GenerateGuidance" method="post" style="margin:0;" id="guidanceForm">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@Model.TaskItemId" />
+                                    <button type="submit" class="ag-generate-btn" id="guidanceBtn"
+                                            onclick="this.disabled=true;this.innerHTML='⏳ Generating…';this.form.submit();">
+                                        ✨ Generate Assignment Guidance
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+                            <div style="font-size:13px;color:var(--sp-text-secondary);">
+                                Generated @guidance!.GeneratedAt.ToString("dd MMM yyyy, HH:mm")
+                            </div>
+                            <form asp-controller="Task" asp-action="GenerateGuidance" method="post" style="margin:0;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.TaskItemId" />
+                                <button type="submit" class="ag-regen-btn"
+                                        onclick="this.disabled=true;this.innerHTML='⏳ Regenerating…';">
+                                    🔄 Regenerate
+                                </button>
+                            </form>
+                        </div>
+
+                        var sectionIcons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["ASSIGNMENT SUMMARY"]      = "📄",
+                            ["MAIN DELIVERABLES"]       = "📦",
+                            ["DEADLINE AND KEY DATES"]  = "📅",
+                            ["LEARNING OUTCOMES"]       = "🎯",
+                            ["SUGGESTED STRUCTURE"]     = "🏗",
+                            ["STEP-BY-STEP PLAN"]       = "🪜",
+                            ["KEY MARKING CRITERIA"]    = "✅",
+                            ["COMMON MISTAKES"]         = "⚠️",
+                            ["SUGGESTED TIME BREAKDOWN"]= "⏱",
+                            ["SUBMISSION CHECKLIST"]    = "☑️",
+                        };
+
+                        @foreach (var (heading, body) in guidanceSections)
+                        {
+                            bool isChecklist = heading.Contains("CHECKLIST", StringComparison.OrdinalIgnoreCase);
+                            string icon = "📌";
+                            foreach (var kv in sectionIcons)
+                            {
+                                if (heading.ToUpperInvariant().Contains(kv.Key)) { icon = kv.Value; break; }
+                            }
+                            string safeId = "ag-" + heading.ToLower()
+                                .Replace(" ", "-")
+                                .Replace("&", "")
+                                .Replace("/", "")
+                                .Substring(0, Math.Min(30, heading.Length));
+                            <div class="ag-section">
+                                <div class="ag-section-head" onclick="agToggle('@safeId')">
+                                    <span class="ag-section-icon">@icon</span>
+                                    <span class="ag-section-label">@heading</span>
+                                    <span class="ag-section-arrow" id="arrow-@safeId">▼</span>
+                                </div>
+                                <div class="ag-section-body" id="body-@safeId">
+                                    @if (isChecklist && checklistItems.Any())
+                                    {
+                                        <div class="ag-checklist-progress" id="clProg-@safeId"></div>
+                                        <ul class="ag-checklist" id="cl-@safeId">
+                                            @for (int ci = 0; ci < checklistItems.Count; ci++)
+                                            {
+                                                <li class="ag-check-item" id="cli-@(safeId)-@ci">
+                                                    <input type="checkbox"
+                                                           id="chk-@(safeId)-@ci"
+                                                           onchange="agCheck('@safeId',@ci,@Model.TaskItemId)" />
+                                                    <label class="ag-check-label" for="chk-@(safeId)-@ci">
+                                                        @checklistItems[ci]
+                                                    </label>
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var bodyLine in body.Split('\n'))
+                                        {
+                                            string bl = bodyLine.Trim();
+                                            if (string.IsNullOrWhiteSpace(bl)) { continue; }
+                                            if (bl.StartsWith("- "))
+                                            {
+                                                <ul style="margin:0 0 4px;padding-left:20px;"><li style="font-size:13px;line-height:1.65;color:var(--sp-text);">@bl.Substring(2)</li></ul>
+                                            }
+                                            else if (System.Text.RegularExpressions.Regex.IsMatch(bl, @"^\d+\.\s"))
+                                            {
+                                                int dot = bl.IndexOf(". ");
+                                                <div style="display:flex;gap:8px;margin-bottom:5px;font-size:13px;line-height:1.6;color:var(--sp-text);">
+                                                    <span style="font-weight:700;color:#6c5ce7;min-width:20px;">@bl.Substring(0, dot + 1)</span>
+                                                    <span>@bl.Substring(dot + 2)</span>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <p style="font-size:13px;line-height:1.7;color:var(--sp-text);margin:0 0 5px;">@bl</p>
+                                            }
+                                        }
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            }
+            else if (isExerciseMaterial)
+            {
+                @* ── PRACTICE EXERCISE ── *@
+                bool hasPE = ViewBag.HasPracticeExercise is bool pe && pe;
+                <div class="sd-card">
+                    <div class="sd-section-label">🔧 Practice Exercise</div>
+                    @if (hasPE)
+                    {
+                        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+                            <div style="font-size:32px;line-height:1;">📝</div>
+                            <div style="flex:1;">
+                                <div style="font-size:15px;font-weight:700;color:var(--sp-text);margin-bottom:4px;">Practice exercises have been generated</div>
+                                <div style="font-size:13px;color:var(--sp-text-secondary);margin-bottom:14px;">
+                                    Work through the exercises and reveal the model answers when you're ready to check your work.
+                                </div>
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                    <a asp-controller="Task" asp-action="PracticeExercise" asp-route-id="@Model.TaskItemId" class="sd-btn quiz">
+                                        📋 Open Practice Exercises
+                                    </a>
+                                    <form asp-controller="Task" asp-action="RegeneratePracticeExercise" method="post" style="margin:0;">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@Model.TaskItemId" />
+                                        <button type="submit" class="sd-btn ghost">✨ New Exercises</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <p style="color:var(--sp-text-secondary);font-size:14px;line-height:1.65;margin:0 0 14px;">
+                            The AI will generate 3 realistic practice exercises based on this material, complete with
+                            step-by-step tasks and hidden model answers you can reveal when ready.
+                        </p>
+                        <a asp-controller="Task" asp-action="PracticeExercise" asp-route-id="@Model.TaskItemId" class="sd-btn quiz">
+                            🔧 Generate Practice Exercise
+                        </a>
+                    }
+                </div>
+            }
+            else
+            {
+                @* ── EXAM-STANDARD QUIZ (lecture / notes / revision materials) ── *@
+                <div class="sd-card">
+                    <div class="sd-section-label">🧠 Knowledge Quiz</div>
+
+                    @if (bestAttempt != null)
+                    {
+                        <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+                            <div class="sd-score-circle" style="background:@(bestAttempt.Passed?"#16a34a":"#dc2626");">
+                                <span class="sd-score-pct">@bestAttempt.ScorePercentage.ToString("0")%</span>
+                                <span class="sd-score-lbl">@(bestAttempt.Passed?"PASSED":"FAILED")</span>
+                            </div>
+                            <div>
+                                <div style="font-size:15px;font-weight:700;margin-bottom:4px;color:var(--sp-text);">Best: @bestAttempt.CorrectAnswers / @bestAttempt.TotalQuestions correct</div>
+                                <div style="font-size:12px;color:var(--sp-text-secondary);margin-bottom:12px;">@bestAttempt.AttemptDate.ToString("dd MMM yyyy")</div>
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                    <a asp-controller="Task" asp-action="TakeQuiz" asp-route-id="@Model.TaskItemId" class="sd-btn quiz">
+                                        🔄 Retake Quiz
+                                    </a>
+                                    <form asp-controller="Task" asp-action="RegenerateQuiz" method="post" style="margin:0;">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@Model.TaskItemId" />
+                                        <button type="submit" class="sd-btn ghost">✨ New Questions</button>
+                                    </form>
+                                    <form asp-controller="Task" asp-action="DeleteQuizAttempts" method="post" style="margin:0;">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@Model.TaskItemId" />
+                                        <button type="submit" class="sd-btn ghost"
+                                                style="font-size:12px;padding:6px 14px;color:#dc2626;border-color:#fca5a5;"
+                                                onclick="return confirm('Clear all quiz attempt history for this task?');">
+                                            🗑 Clear History
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <p style="color:var(--sp-text-secondary);font-size:14px;line-height:1.65;margin:0 0 14px;">
+                            Study the material above, then test your understanding with exam-standard questions.
+                            The AI generates scenario-based, application-level questions — not fill-in-the-blank.
+                        </p>
+                        <a asp-controller="Task" asp-action="TakeQuiz" asp-route-id="@Model.TaskItemId" class="sd-btn quiz">📝 Generate Quiz</a>
+                    }
+                </div>
+            }
+
+            @* ══════════════════════════════════════════
+               5. BACK BUTTON + SECONDARY LINKS
+               ══════════════════════════════════════════ *@
+            <div class="sd-bottom">
+                <a asp-controller="Task" asp-action="Index" class="sd-btn ghost">← Back to Tasks</a>
+                <div class="sd-secondary">
+                    <a asp-controller="Task" asp-action="Edit"   asp-route-id="@Model.TaskItemId">✏️ Edit Task</a>
+                    <a asp-controller="Task" asp-action="Delete" asp-route-id="@Model.TaskItemId" class="danger">🗑 Delete</a>
+                </div>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<script>
+(function () {
+    // ── Normal view: expand / collapse full text ──────────────────────────────
+    var normalExpanded = false;
+    window.toggleNormalText = function () {
+        var box  = document.getElementById('matTextBox');
+        var full = document.getElementById('matFullText');
+        var btn  = document.getElementById('matToggleBtn');
+        if (!box || !full) return;
+        normalExpanded = !normalExpanded;
+        box.textContent = normalExpanded ? full.textContent : full.textContent.substring(0, 1400);
+        box.classList.toggle('expanded', normalExpanded);
+        btn.textContent = normalExpanded ? 'Show Less ▴' : 'Show Full Text ▾';
+    };
+
+    // ── View-mode toggle: Text ↔ Slides ──────────────────────────────────────
+    window.switchView = function (mode) {
+        var normalDiv = document.getElementById('normalView');
+        var pptDiv    = document.getElementById('pptView');
+        var btnN      = document.getElementById('btnNormal');
+        var btnS      = document.getElementById('btnSlide');
+        if (mode === 'ppt') {
+            if (normalDiv) normalDiv.style.display = 'none';
+            if (pptDiv)    pptDiv.style.display    = '';
+            if (btnN) btnN.classList.remove('vtb-active');
+            if (btnS) btnS.classList.add('vtb-active');
+        } else {
+            if (normalDiv) normalDiv.style.display = '';
+            if (pptDiv)    pptDiv.style.display    = 'none';
+            if (btnN) btnN.classList.add('vtb-active');
+            if (btnS) btnS.classList.remove('vtb-active');
+        }
+    };
+
+    // ── Slide navigation (works on real image slides) ─────────────────────────
+    var pptCurrent = 0;
+    var pptTotal   = @totalSlides;
+
+    window.pptGoTo = function (idx) {
+        if (idx < 0 || idx >= pptTotal) return;
+
+        var oldSlide = document.getElementById('pptSlide' + pptCurrent);
+        var oldThumb = document.getElementById('pptThumb' + pptCurrent);
+        if (oldSlide) oldSlide.classList.add('ppt-hidden');
+        if (oldThumb) oldThumb.classList.remove('ppt-active');
+
+        pptCurrent = idx;
+
+        var newSlide = document.getElementById('pptSlide' + idx);
+        var newThumb = document.getElementById('pptThumb' + idx);
+        if (newSlide) newSlide.classList.remove('ppt-hidden');
+        if (newThumb) {
+            newThumb.classList.add('ppt-active');
+            newThumb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+
+        var info = document.getElementById('pptNavInfo');
+        if (info) info.textContent = (idx + 1) + ' / ' + pptTotal;
+
+        var notesEl = document.getElementById('pptNotesText');
+        if (notesEl) notesEl.textContent = 'Slide ' + (idx + 1) + ' of ' + pptTotal;
+
+        var prev = document.getElementById('pptPrev');
+        var next = document.getElementById('pptNext');
+        if (prev) prev.disabled = (idx === 0);
+        if (next) next.disabled = (idx === pptTotal - 1);
+    };
+
+    window.pptPrev = function () { pptGoTo(pptCurrent - 1); };
+    window.pptNext = function () { pptGoTo(pptCurrent + 1); };
+
+    // ── Fullscreen overlay ────────────────────────────────────────────────────
+    var fsUrls    = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(slideImageUrls));
+    var fsCurrent = 0;
+
+    window.openFullscreen = function (idx) {
+        var overlay = document.getElementById('fsOverlay');
+        if (!overlay || !fsUrls.length) return;
+        // Use the calling slide index, falling back to the current main-viewer slide
+        fsCurrent = (idx >= 0 && idx < fsUrls.length) ? idx : pptCurrent;
+        fsGoTo(fsCurrent);
+        overlay.classList.add('fs-active');
+        document.body.style.overflow = 'hidden';
+    };
+
+    window.closeFullscreen = function () {
+        var overlay = document.getElementById('fsOverlay');
+        if (!overlay) return;
+        overlay.classList.remove('fs-active');
+        document.body.style.overflow = '';
+        pptGoTo(fsCurrent); // keep main viewer on the same slide student was on
+    };
+
+    window.fsGoTo = function (idx) {
+        if (idx < 0 || idx >= fsUrls.length) return;
+        fsCurrent = idx;
+        var img     = document.getElementById('fsSlideImg');
+        var counter = document.getElementById('fsCounter');
+        var prev    = document.getElementById('fsPrev');
+        var next    = document.getElementById('fsNext');
+        if (img)     img.src             = fsUrls[idx];
+        if (counter) counter.textContent = 'Slide ' + (idx + 1) + ' of ' + fsUrls.length;
+        if (prev)    prev.disabled       = (idx === 0);
+        if (next)    next.disabled       = (idx === fsUrls.length - 1);
+    };
+
+    window.fsPrev = function () { fsGoTo(fsCurrent - 1); };
+    window.fsNext = function () { fsGoTo(fsCurrent + 1); };
+
+    // ── Assignment guidance: accordion + checklist ────────────────────────────
+    var taskId = @Model.TaskItemId;
+    var clKey  = 'ag-checklist-' + taskId;
+    var clSaved = {};
+    try { clSaved = JSON.parse(localStorage.getItem(clKey) || '{}'); } catch(e) {}
+
+    // Restore checklist state on page load
+    document.querySelectorAll('[id^="chk-"]').forEach(function(cb) {
+        var idx = cb.id.split('-').pop();
+        var sid = cb.id.replace('chk-', '').replace('-' + idx, '');
+        if (clSaved[cb.id]) {
+            cb.checked = true;
+            var li = document.getElementById('cli-' + sid + '-' + idx);
+            if (li) li.classList.add('done');
+        }
+    });
+    updateAllProgress();
+
+    // Open the first section by default if guidance exists
+    var firstHead = document.querySelector('.ag-section-head');
+    if (firstHead) firstHead.click();
+
+    window.agToggle = function(sid) {
+        var body  = document.getElementById('body-' + sid);
+        var arrow = document.getElementById('arrow-' + sid);
+        var head  = body ? body.previousElementSibling : null;
+        if (!body) return;
+        var open = body.classList.contains('open');
+        body.classList.toggle('open', !open);
+        if (arrow) arrow.classList.toggle('open', !open);
+        if (head)  head.classList.toggle('open', !open);
+        if (!open) updateProgress(sid);
+    };
+
+    window.agCheck = function(sid, idx, tid) {
+        var cb  = document.getElementById('chk-' + sid + '-' + idx);
+        var li  = document.getElementById('cli-' + sid + '-' + idx);
+        if (!cb || !li) return;
+        li.classList.toggle('done', cb.checked);
+        clSaved['chk-' + sid + '-' + idx] = cb.checked;
+        localStorage.setItem(clKey, JSON.stringify(clSaved));
+        updateProgress(sid);
+    };
+
+    function updateProgress(sid) {
+        var ul   = document.getElementById('cl-' + sid);
+        var prog = document.getElementById('clProg-' + sid);
+        if (!ul || !prog) return;
+        var total   = ul.querySelectorAll('input[type=checkbox]').length;
+        var checked = ul.querySelectorAll('input[type=checkbox]:checked').length;
+        prog.textContent = checked + ' of ' + total + ' items completed';
+        prog.style.color = checked === total ? '#16a34a' : '';
+    }
+
+    function updateAllProgress() {
+        document.querySelectorAll('[id^="cl-"]').forEach(function(ul) {
+            var sid = ul.id.replace('cl-', '');
+            updateProgress(sid);
+        });
+    }
+
+    // Keyboard: fullscreen takes priority; falls through to normal slide viewer
+    document.addEventListener('keydown', function (e) {
+        var fsEl = document.getElementById('fsOverlay');
+        if (fsEl && fsEl.classList.contains('fs-active')) {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); fsNext(); }
+            if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   { e.preventDefault(); fsPrev(); }
+            if (e.key === 'Escape')                               { e.preventDefault(); closeFullscreen(); }
+            return;
+        }
+        var pptDiv = document.getElementById('pptView');
+        if (!pptDiv || pptDiv.style.display === 'none') return;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); pptNext(); }
+        if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   { e.preventDefault(); pptPrev(); }
+    });
+
+}());
+</script>

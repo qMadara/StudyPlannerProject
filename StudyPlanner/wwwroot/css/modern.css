@@ -1,0 +1,1298 @@
+/* ===== Modern UI Override for StudyPlanner ===== */
+:root {
+  --sp-primary: #6C5CE7;
+  --sp-primary-dark: #5A4BD1;
+  --sp-primary-light: #a78bfa;
+  --sp-primary-bg: #f3f0ff;
+  --sp-accent: #fbbf24;
+  --sp-bg: #eee8fc;
+  --sp-surface: #ffffff;
+  --sp-sidebar-bg: #1e1b4b;
+  --sp-sidebar-hover: #312e81;
+  --sp-sidebar-active: #6C5CE7;
+  --sp-text: #1e1b4b;
+  --sp-text-secondary: #6b7280;
+  --sp-border: #e5e1f5;
+  --sp-success: #10b981;
+  --sp-danger: #ef4444;
+  --sp-warning: #f59e0b;
+  --sp-radius: 14px;
+  --sp-radius-sm: 10px;
+  --sp-radius-xs: 8px;
+  --sp-shadow: 0 1px 3px rgba(108,92,231,0.06), 0 4px 16px rgba(108,92,231,0.08);
+  --sp-shadow-lg: 0 4px 24px rgba(108,92,231,0.12);
+  --sp-transition: 0.2s cubic-bezier(.4,0,.2,1);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 16px; }
+body { font-family: 'Inter', system-ui, -apple-system, sans-serif; color: var(--sp-text); background: linear-gradient(135deg, #eee8fc 0%, #e0e7ff 50%, #ede8fc 100%); background-attachment: fixed; margin-bottom: 60px; min-height: 100vh; }
+
+/* ===== Global resets ===== */
+a { color: var(--sp-primary); transition: color var(--sp-transition); }
+a:hover { color: var(--sp-primary-dark); }
+
+/* ===== Sidebar ===== */
+.wire-sidebar {
+  background: var(--sp-sidebar-bg);
+  border-right: none;
+  border-radius: 0 24px 24px 0;
+  box-shadow: 4px 0 24px rgba(30,27,75,0.12);
+}
+.wire-logo-box {
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  padding: 22px 20px;
+}
+.wire-logo {
+  width: 42px; height: 42px;
+  border: none; background: none;
+  border-radius: var(--sp-radius-sm);
+}
+.wire-brand { color: #fff; font-size: 24px; font-weight: 700; letter-spacing: -0.3px; }
+.wire-nav { padding: 18px 0 18px 0; gap: 4px; }
+.wire-nav-item {
+  color: rgba(255,255,255,0.65);
+  border-radius: 0 var(--sp-radius-sm) var(--sp-radius-sm) 0;
+  padding: 12px 16px 12px 20px;
+  font-size: 15px;
+  font-weight: 500;
+  transition: all var(--sp-transition);
+  margin-right: 14px;
+}
+.wire-nav-item:hover { background: var(--sp-sidebar-hover); color: #fff; }
+.wire-nav-item.active {
+  background: var(--sp-sidebar-active);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 2px 12px rgba(108,92,231,0.4);
+}
+.wire-profile-box { border-top: 1px solid rgba(255,255,255,0.1); }
+.wire-profile-avatar {
+  border: 2px solid var(--sp-primary-light);
+  background: linear-gradient(135deg, var(--sp-primary), var(--sp-primary-light));
+}
+.wire-profile-name { color: #fff; font-weight: 600; }
+.wire-profile-link { color: rgba(255,255,255,0.5); }
+
+/* ===== Main area ===== */
+.wire-dashboard { background: transparent; min-height: 100vh; align-items: flex-start; }
+.wire-sidebar {
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  overflow-y: auto;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+/* thin scrollbar inside sidebar when nav is tall */
+.wire-sidebar::-webkit-scrollbar              { width: 3px; }
+.wire-sidebar::-webkit-scrollbar-track        { background: transparent; }
+.wire-sidebar::-webkit-scrollbar-thumb        { background: rgba(255,255,255,0.18); border-radius: 2px; }
+.wire-sidebar::-webkit-scrollbar-thumb:hover  { background: rgba(255,255,255,0.32); }
+.wire-main { background: transparent; min-height: 100vh; }
+.wire-topbar {
+  background: rgba(255,255,255,0.7);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--sp-border);
+  border-radius: 0;
+  position: relative;
+  z-index: 50;
+}
+.wire-topbar h2 { color: var(--sp-text); font-weight: 700; }
+
+/* ── back button ── */
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: 20px;
+  padding: 5px 14px 5px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sp-text-secondary);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s;
+  margin-bottom: 10px;
+  align-self: flex-start;
+}
+.back-btn:hover {
+  background: var(--sp-primary-bg);
+  color: var(--sp-primary);
+  border-color: var(--sp-primary);
+  text-decoration: none;
+}
+
+.wire-icon-box {
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-xs);
+  background: var(--sp-surface);
+  transition: all var(--sp-transition);
+  cursor: pointer;
+}
+.wire-icon-box:hover { background: var(--sp-primary-bg); border-color: var(--sp-primary-light); }
+
+/* Welcome */
+.wire-welcome h1 { color: var(--sp-text); font-weight: 800; letter-spacing: -0.5px; }
+.wire-welcome p { color: var(--sp-text-secondary); }
+
+/* Summary cards */
+.wire-summary-card {
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  box-shadow: var(--sp-shadow);
+  transition: all var(--sp-transition);
+  position: relative;
+  overflow: hidden;
+}
+.wire-summary-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, var(--sp-primary), var(--sp-primary-light));
+  border-radius: var(--sp-radius) var(--sp-radius) 0 0;
+}
+.wire-summary-card:hover { transform: translateY(-3px); box-shadow: var(--sp-shadow-lg); }
+.wire-card-label { color: var(--sp-primary); font-weight: 600; letter-spacing: 1px; font-size: 12px; }
+.wire-summary-card h2 { color: var(--sp-text); font-weight: 800; }
+.wire-summary-card p { color: var(--sp-text-secondary); }
+
+/* Panels */
+.wire-panel {
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  box-shadow: var(--sp-shadow);
+}
+.wire-panel-header {
+  border-bottom: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius) var(--sp-radius) 0 0;
+}
+.wire-panel-header h3 { color: var(--sp-text); font-weight: 700; }
+.wire-panel-header a { color: var(--sp-primary); font-weight: 600; }
+.wire-panel-header a:hover { color: var(--sp-primary-dark); }
+
+.wire-day-card {
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-xs);
+  background: var(--sp-primary-bg);
+}
+.wire-day-card h4 { color: var(--sp-text); }
+.wire-event-box {
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-xs);
+  background: var(--sp-surface);
+  color: var(--sp-text);
+}
+
+/* Focus panel */
+.wire-focus-box {
+  border: 2px solid var(--sp-primary-light);
+  border-radius: var(--sp-radius);
+  background: var(--sp-primary-bg);
+  padding: 20px;
+}
+.wire-focus-box h4 { color: var(--sp-text); }
+.wire-small-label { color: var(--sp-primary); font-weight: 600; letter-spacing: 1px; }
+.wire-start-btn {
+  background: var(--sp-primary);
+  color: #fff;
+  border-radius: var(--sp-radius-xs);
+  padding: 12px 24px;
+  font-weight: 600;
+  transition: all var(--sp-transition);
+}
+.wire-start-btn:hover { background: var(--sp-primary-dark); transform: translateY(-1px); }
+.wire-recommendation {
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-xs);
+  background: var(--sp-surface);
+  color: var(--sp-text-secondary);
+}
+
+/* Priority tasks */
+.wire-task-item {
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-sm);
+  background: var(--sp-surface);
+  transition: all var(--sp-transition);
+}
+.wire-task-item:hover { box-shadow: var(--sp-shadow); }
+.wire-task-item h4 { color: var(--sp-text); }
+.wire-task-item p { color: var(--sp-text-secondary); }
+.wire-check-box {
+  width: 22px; height: 22px;
+  border: 2px solid var(--sp-primary-light);
+  border-radius: 6px;
+  background: var(--sp-primary-bg);
+}
+.wire-badge {
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+}
+.wire-badge.high { background: var(--sp-primary); }
+.wire-badge.medium { background: #8b5cf6; }
+
+/* ===== Landing Page ===== */
+.landing-page { background: transparent; color: var(--sp-text); }
+.landing-header {
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--sp-border);
+}
+.landing-logo {
+  width: 44px; height: 44px;
+  border: none; background: none;
+  border-radius: var(--sp-radius-sm);
+}
+.landing-brand { font-weight: 700; }
+.landing-nav a {
+  color: var(--sp-text-secondary);
+  font-weight: 500;
+  transition: color var(--sp-transition);
+}
+.landing-nav a:hover { color: var(--sp-primary); }
+
+.landing-hero-content h1 { color: var(--sp-text); font-weight: 800; letter-spacing: -1px; }
+.landing-hero-content p { color: var(--sp-text-secondary); }
+
+.landing-btn {
+  border-radius: var(--sp-radius-xs);
+  transition: all var(--sp-transition);
+  font-weight: 600;
+}
+.landing-btn-primary {
+  background: var(--sp-primary); color: #fff; border-color: var(--sp-primary);
+}
+.landing-btn-primary:hover { background: var(--sp-primary-dark); border-color: var(--sp-primary-dark); transform: translateY(-2px); box-shadow: 0 4px 16px rgba(108,92,231,0.3); }
+.landing-btn-secondary {
+  background: var(--sp-surface); color: var(--sp-text); border-color: var(--sp-border);
+}
+.landing-btn-secondary:hover { border-color: var(--sp-primary-light); background: var(--sp-primary-bg); }
+
+.landing-hero-preview {
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  box-shadow: var(--sp-shadow-lg);
+  background: var(--sp-surface);
+}
+.landing-mini-card {
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-xs);
+  background: var(--sp-primary-bg);
+}
+.landing-mini-card span { color: var(--sp-primary); }
+.landing-mini-card strong { color: var(--sp-text); }
+.landing-mini-item {
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-xs);
+  background: var(--sp-surface);
+  color: var(--sp-text);
+}
+
+.landing-section { border-top: 1px solid var(--sp-border); }
+.landing-section-tag {
+  border: 1px solid var(--sp-primary-light);
+  border-radius: 20px;
+  background: var(--sp-primary-bg);
+  color: var(--sp-primary);
+  font-weight: 600;
+}
+.landing-section h2 { color: var(--sp-text); font-weight: 800; letter-spacing: -0.5px; }
+.landing-section-text { color: var(--sp-text-secondary); }
+
+.landing-feature-card {
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  box-shadow: var(--sp-shadow);
+  transition: all var(--sp-transition);
+}
+.landing-feature-card:hover { transform: translateY(-4px); box-shadow: var(--sp-shadow-lg); }
+.landing-feature-icon {
+  width: 72px; height: 72px;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--sp-primary-bg), #ede9fe);
+  font-size: 32px;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 24px;
+}
+.landing-feature-card h3 { color: var(--sp-text); font-weight: 700; }
+.landing-feature-card p { color: var(--sp-text-secondary); }
+
+.landing-benefit-box {
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  box-shadow: var(--sp-shadow);
+  transition: all var(--sp-transition);
+}
+.landing-benefit-box:hover { transform: translateY(-3px); box-shadow: var(--sp-shadow-lg); }
+.landing-benefit-box h3 { color: var(--sp-text); font-weight: 700; }
+.landing-benefit-box p { color: var(--sp-text-secondary); }
+.landing-final-cta { background: var(--sp-surface); }
+
+/* ===== Auth Pages ===== */
+.auth-page { background: transparent; }
+.auth-left {
+  background: linear-gradient(135deg, var(--sp-sidebar-bg) 0%, #312e81 50%, var(--sp-primary) 100%);
+  border-radius: 0 32px 32px 0;
+}
+.auth-logo {
+  width: 46px; height: 46px;
+  border: 2px solid rgba(255,255,255,0.2);
+  border-radius: var(--sp-radius-sm);
+  background: rgba(255,255,255,0.1);
+}
+.auth-left-content h1 { font-weight: 800; letter-spacing: -0.5px; }
+.auth-left-content p { color: rgba(255,255,255,0.7); }
+.auth-feature-box {
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: var(--sp-radius);
+  background: rgba(255,255,255,0.08);
+  backdrop-filter: blur(8px);
+}
+.auth-card {
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  box-shadow: var(--sp-shadow-lg);
+}
+.auth-card h2 { color: var(--sp-text); font-weight: 800; }
+.auth-subtext { color: var(--sp-text-secondary); }
+
+/* ===== Buttons (global) ===== */
+.btn-submit, .save-task-btn, .save-module-btn, .add-module-btn,
+.add-task-btn, .add-syllabus-btn, .syllabus-save-btn,
+.generate-plan-btn, .review-plan-btn, .module-open-btn, .task-open-btn,
+.dashboard-button, .settings-dark-btn, .reminder-add-btn, .reminder-dark-btn,
+.schedule-dark-action, .progress-dark-btn, .ai-plan-dark-btn, .calendar-sync-btn {
+  background: var(--sp-primary) !important;
+  border-color: var(--sp-primary) !important;
+  color: #fff !important;
+  border-radius: var(--sp-radius-xs) !important;
+  transition: all var(--sp-transition) !important;
+  font-weight: 600 !important;
+}
+.btn-submit:hover, .save-task-btn:hover, .save-module-btn:hover, .add-module-btn:hover,
+.add-task-btn:hover, .add-syllabus-btn:hover, .syllabus-save-btn:hover,
+.generate-plan-btn:hover, .review-plan-btn:hover, .module-open-btn:hover, .task-open-btn:hover,
+.dashboard-button:hover, .settings-dark-btn:hover, .reminder-add-btn:hover, .reminder-dark-btn:hover,
+.schedule-dark-action:hover, .progress-dark-btn:hover, .ai-plan-dark-btn:hover, .calendar-sync-btn:hover {
+  background: var(--sp-primary-dark) !important;
+  border-color: var(--sp-primary-dark) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(108,92,231,0.3) !important;
+}
+
+.cancel-task-btn, .cancel-module-btn, .schedule-light-action, .progress-light-btn,
+.ai-plan-light-btn, .reminder-light-btn, .calendar-connect-btn {
+  border-radius: var(--sp-radius-xs) !important;
+  border-color: var(--sp-border) !important;
+  color: var(--sp-text) !important;
+  transition: all var(--sp-transition) !important;
+}
+.cancel-task-btn:hover, .cancel-module-btn:hover, .schedule-light-action:hover,
+.progress-light-btn:hover, .ai-plan-light-btn:hover, .reminder-light-btn:hover,
+.calendar-connect-btn:hover {
+  background: var(--sp-primary-bg) !important;
+  border-color: var(--sp-primary-light) !important;
+  color: var(--sp-primary) !important;
+}
+
+/* ===== Cards (modules, tasks, syllabus, etc.) ===== */
+.module-card-custom, .task-card-custom, .syllabus-card-custom, .syllabus-form-card,
+.study-schedule-card, .progress-card-main, .progress-card-side, .ai-review-card,
+.task-form-wire-card, .module-form-wire-card,
+.settings-section, .reminder-item-card, .add-reminder-card, .add-reminder-side-card,
+.calendar-section, .ai-plan-summary-card, .ai-plan-list-panel, .ai-plan-stats-panel,
+.reminder-list-panel, .reminder-side-card, .reminder-calendar-card,
+.schedule-week-card, .schedule-summary-card, .schedule-ai-suggestion,
+.progress-panel, .progress-ai-card, .syllabus-section, .syllabus-info-box,
+.empty-state-box {
+  border: 1px solid var(--sp-border) !important;
+  border-radius: var(--sp-radius) !important;
+  box-shadow: var(--sp-shadow) !important;
+  background: var(--sp-surface) !important;
+}
+
+.module-card-custom h3, .task-card-top h3, .syllabus-card-custom h3 { color: var(--sp-text); }
+
+/* ===== Form Inputs ===== */
+.task-form-input, .module-form-input, .syllabus-input, .add-reminder-input,
+.settings-input, .module-search-box, .task-search-box,
+.form-group input, .form-group textarea {
+  border: 1.5px solid var(--sp-border) !important;
+  border-radius: var(--sp-radius-xs) !important;
+  transition: border-color var(--sp-transition), box-shadow var(--sp-transition) !important;
+  color: var(--sp-text) !important;
+  background: var(--sp-surface) !important;
+}
+.task-form-input:focus, .module-form-input:focus, .syllabus-input:focus,
+.add-reminder-input:focus, .settings-input:focus, .module-search-box:focus,
+.task-search-box:focus, .form-group input:focus, .form-group textarea:focus {
+  border-color: var(--sp-primary) !important;
+  box-shadow: 0 0 0 3px rgba(108,92,231,0.15) !important;
+  outline: none !important;
+}
+
+/* ===== Page-specific backgrounds ===== */
+.schedule-wire-page, .progress-wire-page, .reminder-wire-page,
+.settings-wire-page, .calendar-wire-page, .ai-plan-wire-page {
+  background: transparent !important;
+  color: var(--sp-text) !important;
+}
+
+/* ===== Page-specific navbars ===== */
+.schedule-wire-navbar, .progress-wire-navbar, .reminder-wire-navbar,
+.settings-wire-navbar, .calendar-wire-navbar, .ai-plan-wire-navbar {
+  background: rgba(255,255,255,0.85) !important;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--sp-border) !important;
+}
+
+/* ===== Section headers ===== */
+.progress-panel-header, .settings-section-header, .reminder-panel-header,
+.calendar-section-header, .ai-plan-panel-header, .add-reminder-card-header,
+.schedule-week-header {
+  background: var(--sp-primary-bg) !important;
+  border-bottom: 1px solid var(--sp-border) !important;
+  border-radius: var(--sp-radius) var(--sp-radius) 0 0 !important;
+}
+.settings-section-header.dark-header,
+.schedule-ai-suggestion h3, .progress-ai-card h3 {
+  background: var(--sp-primary) !important;
+  color: #fff !important;
+  border-radius: var(--sp-radius) var(--sp-radius) 0 0 !important;
+}
+
+/* ===== Priority badges ===== */
+.task-priority-badge { border-radius: 20px; }
+.task-priority-badge.high { background-color: var(--sp-primary) !important; }
+.task-priority-badge.medium { background-color: #8b5cf6 !important; }
+.task-priority-badge.low { background-color: #a78bfa !important; }
+
+/* ===== Progress bars ===== */
+.progress-bar-fill, .schedule-progress-fill, .module-progress-track div,
+.password-strength-bar.strength-strong { background: var(--sp-primary) !important; }
+.progress-bar-track, .schedule-progress-track, .module-progress-track {
+  border-radius: 20px !important; overflow: hidden;
+  background: #ede9fe !important;
+}
+.progress-bar-fill, .schedule-progress-fill, .module-progress-track div { border-radius: 20px !important; }
+
+.completion-circle { background: conic-gradient(var(--sp-primary) calc(var(--progress) * 1%), #ede9fe 0) !important; }
+.completion-circle > div { border: 2px solid var(--sp-border) !important; }
+
+.weekly-bars span { background: var(--sp-primary) !important; border-radius: 4px 4px 0 0; }
+
+/* ===== Streak boxes ===== */
+.streak-box { border-radius: 4px; }
+.streak-box.active { background: var(--sp-primary) !important; }
+.streak-box.partial { background: var(--sp-primary-light) !important; }
+
+/* ===== Tabs ===== */
+.syllabus-tab.active, .view-btn.active {
+  background: var(--sp-primary) !important;
+  color: #fff !important;
+  border-color: var(--sp-primary) !important;
+}
+.syllabus-tabs { border-radius: var(--sp-radius-xs) var(--sp-radius-xs) 0 0 !important; overflow: hidden; }
+.syllabus-text-box { border-radius: 0 0 var(--sp-radius-xs) var(--sp-radius-xs) !important; }
+
+/* ===== Reminder badges ===== */
+.reminder-badge { border-radius: 20px; }
+.reminder-badge.upcoming { background: var(--sp-primary) !important; }
+.on-track-badge { border-radius: 20px; border-color: #86efac; }
+
+/* ===== Account container ===== */
+.account-container {
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  box-shadow: var(--sp-shadow-lg);
+}
+
+/* ===== Footer ===== */
+.footer {
+  background: var(--sp-surface);
+  border-top: 1px solid var(--sp-border) !important;
+  color: var(--sp-text-secondary);
+}
+
+/* ===== Filter boxes ===== */
+.schedule-wire-filter-box, .reminder-filter-box {
+  border: 1px solid var(--sp-border) !important;
+  border-radius: var(--sp-radius) !important;
+  background: var(--sp-surface) !important;
+}
+.schedule-wire-filter-box input, .schedule-wire-filter-box select,
+.reminder-filter-box select, .view-btn {
+  border: 1.5px solid var(--sp-border) !important;
+  border-radius: var(--sp-radius-xs) !important;
+}
+
+/* ===== Task card actions ===== */
+.task-card-actions .task-open-btn {
+  background-color: var(--sp-primary) !important;
+  border-color: var(--sp-primary) !important;
+  border-radius: var(--sp-radius-xs) !important;
+}
+.task-card-actions .task-open-btn:hover {
+  background-color: var(--sp-primary-dark) !important;
+}
+.task-card-actions .task-edit-btn {
+  border-radius: var(--sp-radius-xs) !important;
+  border-color: var(--sp-border) !important;
+}
+.task-card-actions .task-delete-btn {
+  border-radius: var(--sp-radius-xs) !important;
+}
+
+/* ===== Misc overrides ===== */
+.wire-priority-panel { border-radius: var(--sp-radius); }
+.calendar-preview-card { border-radius: var(--sp-radius-xs); }
+.ai-plan-session-card { border: 1px solid var(--sp-border); border-radius: var(--sp-radius-sm); }
+.schedule-generated-item { border: 1px solid var(--sp-border); border-radius: var(--sp-radius-xs); background: var(--sp-primary-bg); }
+.progress-stat-card { border: 1px solid var(--sp-border); border-radius: var(--sp-radius); box-shadow: var(--sp-shadow); }
+.progress-stat-box { border: 1px solid var(--sp-border); border-radius: var(--sp-radius-xs); }
+.settings-danger-zone { border-radius: var(--sp-radius); }
+.theme-card { border-radius: var(--sp-radius-sm); border-color: var(--sp-border); }
+.theme-card.active { border-color: var(--sp-primary); }
+.theme-preview { border-radius: var(--sp-radius-xs); }
+.dark-preview { background: var(--sp-sidebar-bg); }
+
+/* ===== Animations ===== */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.wire-summary-card, .landing-feature-card, .landing-benefit-box,
+.module-card-custom, .task-card-custom, .syllabus-card-custom {
+  animation: fadeInUp 0.5s ease both;
+}
+.wire-summary-card:nth-child(2), .landing-feature-card:nth-child(2) { animation-delay: 0.08s; }
+.wire-summary-card:nth-child(3), .landing-feature-card:nth-child(3) { animation-delay: 0.16s; }
+.landing-feature-card:nth-child(4) { animation-delay: 0.24s; }
+
+/* Smooth scrolling */
+html { scroll-behavior: smooth; }
+
+/* ===== Hide default Bootstrap navbar on app pages ===== */
+/* When dashboard sidebar, landing, auth, or page-specific nav is present, hide the default top nav */
+.wire-dashboard ~ .footer,
+.landing-page ~ .footer { display: none; }
+
+/* Hide the default navbar + footer wrapper when inside app pages */
+body:has(.wire-dashboard) > header,
+body:has(.wire-dashboard) > .footer,
+body:has(.wire-dashboard) > footer,
+body:has(.landing-page) > header,
+body:has(.landing-page) > .footer,
+body:has(.landing-page) > footer,
+body:has(.auth-page) > header,
+body:has(.auth-page) > .footer,
+body:has(.auth-page) > footer,
+body:has(.schedule-wire-page) > header,
+body:has(.schedule-wire-page) > .footer,
+body:has(.schedule-wire-page) > footer,
+body:has(.progress-wire-page) > header,
+body:has(.progress-wire-page) > .footer,
+body:has(.progress-wire-page) > footer,
+body:has(.reminder-wire-page) > header,
+body:has(.reminder-wire-page) > .footer,
+body:has(.reminder-wire-page) > footer,
+body:has(.settings-wire-page) > header,
+body:has(.settings-wire-page) > .footer,
+body:has(.settings-wire-page) > footer,
+body:has(.calendar-wire-page) > header,
+body:has(.calendar-wire-page) > .footer,
+body:has(.calendar-wire-page) > footer,
+body:has(.ai-plan-wire-page) > header,
+body:has(.ai-plan-wire-page) > .footer,
+body:has(.ai-plan-wire-page) > footer {
+  display: none !important;
+}
+
+/* Also remove the container padding/margin when inside app pages */
+body:has(.wire-dashboard) > .container,
+body:has(.landing-page) > .container,
+body:has(.auth-page) > .container,
+body:has(.schedule-wire-page) > .container,
+body:has(.progress-wire-page) > .container,
+body:has(.reminder-wire-page) > .container,
+body:has(.settings-wire-page) > .container,
+body:has(.calendar-wire-page) > .container,
+body:has(.ai-plan-wire-page) > .container {
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+}
+
+body:has(.wire-dashboard) { margin-bottom: 0; }
+body:has(.landing-page) { margin-bottom: 0; }
+body:has(.auth-page) { margin-bottom: 0; }
+
+/* ===== StudyBot Chat Widget ===== */
+#studybot-fab {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--sp-primary), #8b5cf6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(108,92,231,0.4), 0 0 0 0 rgba(108,92,231,0.3);
+  z-index: 10000;
+  transition: all 0.3s cubic-bezier(.4,0,.2,1);
+  animation: studybot-pulse 2.5s infinite;
+}
+#studybot-fab:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 28px rgba(108,92,231,0.5);
+}
+#studybot-fab.studybot-fab-hidden {
+  transform: scale(0);
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes studybot-pulse {
+  0%, 100% { box-shadow: 0 4px 20px rgba(108,92,231,0.4), 0 0 0 0 rgba(108,92,231,0.3); }
+  50% { box-shadow: 0 4px 20px rgba(108,92,231,0.4), 0 0 0 12px rgba(108,92,231,0); }
+}
+
+#studybot-panel {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  width: 380px;
+  height: 520px;
+  background: rgba(255,255,255,0.97);
+  backdrop-filter: blur(16px);
+  border-radius: 20px;
+  box-shadow: 0 8px 40px rgba(30,27,75,0.15), 0 0 0 1px rgba(108,92,231,0.1);
+  z-index: 10001;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: all 0.35s cubic-bezier(.4,0,.2,1);
+  transform-origin: bottom right;
+}
+#studybot-panel.studybot-hidden {
+  transform: scale(0.4);
+  opacity: 0;
+  pointer-events: none;
+}
+
+#studybot-header {
+  background: linear-gradient(135deg, var(--sp-primary), #8b5cf6);
+  color: #fff;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+#studybot-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: linear-gradient(180deg, #f9f7ff 0%, #fff 100%);
+}
+#studybot-messages::-webkit-scrollbar { width: 4px; }
+#studybot-messages::-webkit-scrollbar-thumb { background: var(--sp-primary-light); border-radius: 4px; }
+
+.studybot-msg {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  word-wrap: break-word;
+  animation: studybot-fadein 0.25s ease-out;
+}
+.studybot-msg.bot {
+  background: #f3f0ff;
+  color: var(--sp-text);
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+}
+.studybot-msg.user {
+  background: linear-gradient(135deg, var(--sp-primary), #8b5cf6);
+  color: #fff;
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+}
+@keyframes studybot-fadein {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Typing indicator */
+.studybot-think-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.studybot-think-label {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--sp-text-secondary);
+  animation: studybot-think-pulse 1.4s ease-in-out infinite;
+}
+@keyframes studybot-think-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.studybot-typing {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px 0;
+}
+.studybot-typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sp-primary-light);
+  animation: studybot-bounce 1.2s infinite;
+}
+.studybot-typing span:nth-child(2) { animation-delay: 0.15s; }
+.studybot-typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes studybot-bounce {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-6px); }
+}
+
+#studybot-input-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--sp-border);
+  background: #fff;
+  flex-shrink: 0;
+}
+#studybot-input {
+  flex: 1;
+  border: 1px solid var(--sp-border);
+  border-radius: 24px;
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-family: 'Inter', sans-serif;
+  outline: none;
+  transition: border-color 0.2s;
+}
+#studybot-input:focus {
+  border-color: var(--sp-primary);
+  box-shadow: 0 0 0 3px rgba(108,92,231,0.1);
+}
+#studybot-send {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, var(--sp-primary), #8b5cf6);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+#studybot-send:hover {
+  transform: scale(1.08);
+  box-shadow: 0 2px 12px rgba(108,92,231,0.3);
+}
+
+/* Mobile responsive */
+@media (max-width: 440px) {
+  #studybot-panel {
+    width: calc(100vw - 20px);
+    height: calc(100vh - 100px);
+    right: 10px;
+    bottom: 10px;
+    border-radius: 16px;
+  }
+}
+
+/* ===== Module Filter Bar (Task Page) ===== */
+.module-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  margin-bottom: 20px;
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  box-shadow: var(--sp-shadow);
+  animation: fadeInUp 0.4s ease both;
+}
+.module-filter-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sp-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.module-filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.module-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sp-text-secondary);
+  background: var(--sp-primary-bg);
+  border: 1.5px solid transparent;
+  text-decoration: none;
+  transition: all var(--sp-transition);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.module-filter-chip:hover {
+  color: var(--sp-primary);
+  background: #ede9fe;
+  border-color: var(--sp-primary-light);
+  transform: translateY(-1px);
+}
+.module-filter-chip.active {
+  color: #fff;
+  background: var(--sp-primary);
+  border-color: var(--sp-primary);
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgba(108,92,231,0.3);
+}
+.module-filter-chip.active:hover {
+  background: var(--sp-primary-dark);
+  border-color: var(--sp-primary-dark);
+  color: #fff;
+}
+
+/* Topbar module tag */
+.task-topbar-module-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sp-primary);
+  background: var(--sp-primary-bg);
+  border: 1px solid var(--sp-primary-light);
+  border-radius: 20px;
+  padding: 4px 14px;
+  margin-left: 10px;
+  vertical-align: middle;
+  letter-spacing: 0.3px;
+}
+
+/* Module name badge on task cards */
+.task-module-name-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sp-primary);
+  background: var(--sp-primary-bg);
+  border-radius: 12px;
+  padding: 2px 10px;
+}
+
+/* Responsive filter bar */
+@media (max-width: 768px) {
+  .module-filter-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .module-filter-chips {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+  }
+}
+
+/* ===== Module Card Actions ===== */
+.module-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+  align-items: center !important;
+}
+.module-card-actions a {
+  flex: 1;
+  text-align: center !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 40px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  border-radius: var(--sp-radius-xs) !important;
+  text-decoration: none !important;
+  transition: all var(--sp-transition) !important;
+  box-sizing: border-box !important;
+  line-height: 1 !important;
+}
+.module-card-actions .task-edit-btn {
+  background: var(--sp-surface) !important;
+  color: var(--sp-text) !important;
+  border: 1.5px solid var(--sp-border) !important;
+}
+.module-card-actions .task-edit-btn:hover {
+  background: var(--sp-primary-bg) !important;
+  border-color: var(--sp-primary-light) !important;
+  color: var(--sp-primary) !important;
+  transform: translateY(-1px);
+}
+.module-card-actions .task-delete-btn {
+  background: var(--sp-surface) !important;
+  color: var(--sp-danger) !important;
+  border: 1.5px solid #fecaca !important;
+}
+.module-card-actions .task-delete-btn:hover {
+  background: #fef2f2 !important;
+  border-color: var(--sp-danger) !important;
+  transform: translateY(-1px);
+}
+
+/* ===== Module Delete Confirmation Page ===== */
+.module-delete-card {
+  text-align: center;
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 40px 32px !important;
+}
+.module-delete-icon {
+  margin-bottom: 20px;
+  animation: fadeInUp 0.4s ease both;
+}
+.module-delete-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--sp-text);
+  margin-bottom: 24px;
+}
+.module-delete-details {
+  background: #fafafa;
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-sm);
+  padding: 20px;
+  margin-bottom: 28px;
+  text-align: left;
+}
+.module-delete-info-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 14px;
+  color: var(--sp-text-secondary);
+}
+.module-delete-info-row strong {
+  color: var(--sp-text);
+}
+.module-delete-info-row + .module-delete-info-row {
+  border-top: 1px solid var(--sp-border);
+}
+.module-delete-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: var(--sp-radius-xs);
+  color: #c2410c;
+  font-size: 13px;
+  font-weight: 500;
+}
+.module-delete-confirm-btn {
+  background: var(--sp-danger) !important;
+  border: none;
+  color: #fff !important;
+  border-radius: var(--sp-radius-xs) !important;
+  padding: 12px 28px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--sp-transition);
+}
+.module-delete-confirm-btn:hover {
+  background: #dc2626 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(239,68,68,0.3);
+}
+.module-delete-card .module-form-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+}
+
+/* ===== Dark Mode ===== */
+html[data-theme="dark"] {
+  --sp-bg: #0d0c1a;
+  --sp-surface: #1a1830;
+  --sp-text: #e2e0f5;
+  --sp-text-secondary: #9b9ab5;
+  --sp-border: #2e2b50;
+  --sp-primary-bg: #1e1b40;
+  --sp-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.25);
+  --sp-shadow-lg: 0 4px 24px rgba(0,0,0,0.35);
+}
+
+/* Body & background */
+html[data-theme="dark"] body {
+  background: linear-gradient(135deg, #0d0c1a 0%, #131128 50%, #0d0c1a 100%);
+  color: var(--sp-text);
+}
+
+/* Broad text: make all common text elements light */
+html[data-theme="dark"] h1, html[data-theme="dark"] h2,
+html[data-theme="dark"] h3, html[data-theme="dark"] h4,
+html[data-theme="dark"] h5, html[data-theme="dark"] h6 { color: var(--sp-text) !important; }
+html[data-theme="dark"] p, html[data-theme="dark"] li,
+html[data-theme="dark"] small, html[data-theme="dark"] td,
+html[data-theme="dark"] th { color: var(--sp-text-secondary) !important; }
+html[data-theme="dark"] label, html[data-theme="dark"] strong,
+html[data-theme="dark"] b { color: var(--sp-text) !important; }
+html[data-theme="dark"] span { color: inherit; }
+
+/* Keep badges & status chips white */
+html[data-theme="dark"] .wire-badge,
+html[data-theme="dark"] .reminder-badge,
+html[data-theme="dark"] .task-priority-badge,
+html[data-theme="dark"] .ai-plan-priority-badge { color: #fff !important; }
+
+/* Cards & panels */
+html[data-theme="dark"] .wire-topbar,
+html[data-theme="dark"] .wire-panel,
+html[data-theme="dark"] .wire-summary-card,
+html[data-theme="dark"] .wire-task-item,
+html[data-theme="dark"] .wire-icon-box,
+html[data-theme="dark"] .wire-focus-box,
+html[data-theme="dark"] .wire-ai-box,
+html[data-theme="dark"] .wire-day-card,
+html[data-theme="dark"] .module-card-custom,
+html[data-theme="dark"] .settings-section,
+html[data-theme="dark"] .settings-danger-zone,
+html[data-theme="dark"] .ai-plan-summary-card,
+html[data-theme="dark"] .ai-plan-session-card,
+html[data-theme="dark"] .ai-plan-list-panel,
+html[data-theme="dark"] .ai-plan-stats-panel,
+html[data-theme="dark"] .ai-plan-stats-body,
+html[data-theme="dark"] .ai-plan-stat-block,
+html[data-theme="dark"] .reminder-item-card,
+html[data-theme="dark"] .reminder-side-card,
+html[data-theme="dark"] .reminder-calendar-card,
+html[data-theme="dark"] .reminder-list-panel,
+html[data-theme="dark"] .calendar-section,
+html[data-theme="dark"] .calendar-preview-card,
+html[data-theme="dark"] .calendar-status-item,
+html[data-theme="dark"] .schedule-week-card,
+html[data-theme="dark"] .schedule-summary-card,
+html[data-theme="dark"] .schedule-ai-suggestion,
+html[data-theme="dark"] .task-card-custom,
+html[data-theme="dark"] .task-card-custom,
+html[data-theme="dark"] .progress-panel,
+html[data-theme="dark"] .progress-ai-card,
+html[data-theme="dark"] .syllabus-section,
+html[data-theme="dark"] .empty-state-box {
+  background: var(--sp-surface) !important;
+  border-color: var(--sp-border) !important;
+  color: var(--sp-text) !important;
+}
+
+/* Page navbars — hardcoded white background needs overriding */
+html[data-theme="dark"] .schedule-wire-navbar,
+html[data-theme="dark"] .progress-wire-navbar,
+html[data-theme="dark"] .reminder-wire-navbar,
+html[data-theme="dark"] .settings-wire-navbar,
+html[data-theme="dark"] .calendar-wire-navbar,
+html[data-theme="dark"] .ai-plan-wire-navbar {
+  background: rgba(16, 14, 38, 0.96) !important;
+  border-color: var(--sp-border) !important;
+}
+
+/* Navbar brand & links */
+html[data-theme="dark"] .schedule-wire-brand,
+html[data-theme="dark"] .progress-wire-brand,
+html[data-theme="dark"] .reminder-wire-brand,
+html[data-theme="dark"] .settings-wire-brand,
+html[data-theme="dark"] .calendar-wire-brand,
+html[data-theme="dark"] .ai-plan-wire-brand { color: #fff !important; }
+
+html[data-theme="dark"] .schedule-wire-nav a,
+html[data-theme="dark"] .progress-wire-nav a,
+html[data-theme="dark"] .reminder-wire-nav a,
+html[data-theme="dark"] .settings-wire-nav a,
+html[data-theme="dark"] .calendar-wire-nav a,
+html[data-theme="dark"] .ai-plan-wire-nav a { color: rgba(220,215,255,0.75) !important; }
+
+html[data-theme="dark"] .schedule-wire-nav a:hover,
+html[data-theme="dark"] .progress-wire-nav a:hover,
+html[data-theme="dark"] .reminder-wire-nav a:hover,
+html[data-theme="dark"] .settings-wire-nav a:hover,
+html[data-theme="dark"] .calendar-wire-nav a:hover,
+html[data-theme="dark"] .ai-plan-wire-nav a:hover,
+html[data-theme="dark"] .schedule-wire-nav a.active,
+html[data-theme="dark"] .progress-wire-nav a.active,
+html[data-theme="dark"] .reminder-wire-nav a.active,
+html[data-theme="dark"] .settings-wire-nav a.active,
+html[data-theme="dark"] .calendar-wire-nav a.active,
+html[data-theme="dark"] .ai-plan-wire-nav a.active { color: #fff !important; }
+
+/* Dashboard topbar */
+html[data-theme="dark"] .wire-topbar {
+  background: rgba(16, 14, 38, 0.96) !important;
+  border-color: var(--sp-border) !important;
+}
+html[data-theme="dark"] .wire-topbar h2 { color: var(--sp-text) !important; }
+
+/* Section headers */
+html[data-theme="dark"] .progress-panel-header,
+html[data-theme="dark"] .settings-section-header,
+html[data-theme="dark"] .reminder-panel-header,
+html[data-theme="dark"] .calendar-section-header,
+html[data-theme="dark"] .ai-plan-panel-header,
+html[data-theme="dark"] .add-reminder-card-header,
+html[data-theme="dark"] .schedule-week-header {
+  background: #12112a !important;
+  border-color: var(--sp-border) !important;
+}
+html[data-theme="dark"] .settings-section-header h3,
+html[data-theme="dark"] .reminder-panel-header h3,
+html[data-theme="dark"] .calendar-section-header h3,
+html[data-theme="dark"] .ai-plan-panel-header h3,
+html[data-theme="dark"] .schedule-week-header h3,
+html[data-theme="dark"] .progress-panel-header h3 { color: var(--sp-text) !important; }
+
+/* Settings danger zone text */
+html[data-theme="dark"] .settings-danger-zone p { color: #fca5a5 !important; }
+html[data-theme="dark"] .settings-danger-zone h3 { color: #f87171 !important; }
+
+/* All form inputs, selects, textareas */
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] .settings-input,
+html[data-theme="dark"] .task-form-input,
+html[data-theme="dark"] .module-form-input,
+html[data-theme="dark"] .syllabus-input,
+html[data-theme="dark"] .add-reminder-input,
+html[data-theme="dark"] .module-search-box,
+html[data-theme="dark"] .task-search-box,
+html[data-theme="dark"] .form-group input,
+html[data-theme="dark"] .form-group textarea,
+html[data-theme="dark"] .form-control {
+  background: #12112a !important;
+  color: var(--sp-text) !important;
+  border-color: var(--sp-border) !important;
+}
+
+/* Filter rows */
+html[data-theme="dark"] .schedule-wire-filter-box,
+html[data-theme="dark"] .reminder-filter-box {
+  background: var(--sp-surface) !important;
+  border-color: var(--sp-border) !important;
+}
+
+/* Theme card in Settings */
+html[data-theme="dark"] .theme-card {
+  background: var(--sp-surface) !important;
+  border-color: var(--sp-border) !important;
+  color: var(--sp-text) !important;
+}
+
+/* Checkbox group rows in settings */
+html[data-theme="dark"] .settings-check-item,
+html[data-theme="dark"] .calendar-check-item { color: var(--sp-text) !important; }
+html[data-theme="dark"] .settings-check-item span,
+html[data-theme="dark"] .calendar-check-item span { color: var(--sp-text-secondary) !important; }
+
+/* Auth pages */
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .auth-right { background: var(--sp-surface) !important; }
+html[data-theme="dark"] .auth-card h2,
+html[data-theme="dark"] .auth-subtext { color: var(--sp-text) !important; }
+
+/* Horizontal rules */
+html[data-theme="dark"] hr { border-color: var(--sp-border) !important; }
+
+/* Dropdown / notification panel */
+html[data-theme="dark"] #notif-panel { background: var(--sp-surface) !important; border-color: var(--sp-border) !important; }
+
+/* Module page (wire-dashboard layout) */
+html[data-theme="dark"] .module-info-row { color: var(--sp-text) !important; }
+html[data-theme="dark"] .module-info-row span { color: var(--sp-text) !important; }
+html[data-theme="dark"] .module-code-text { color: var(--sp-text-secondary) !important; }
+html[data-theme="dark"] .modules-top-row .add-module-btn { color: #fff !important; }
+
+/* Task page (wire-dashboard layout) */
+html[data-theme="dark"] .task-info-row { color: var(--sp-text) !important; }
+html[data-theme="dark"] .task-info-row span { color: var(--sp-text) !important; }
+html[data-theme="dark"] .task-description-text { color: var(--sp-text-secondary) !important; }
+html[data-theme="dark"] .task-module-name-badge { color: var(--sp-text) !important; background: var(--sp-primary-bg) !important; }
+html[data-theme="dark"] .module-filter-bar { background: var(--sp-surface) !important; border-color: var(--sp-border) !important; }
+html[data-theme="dark"] .module-filter-label { color: var(--sp-text-secondary) !important; }
+html[data-theme="dark"] .module-filter-chip { color: var(--sp-text) !important; background: transparent !important; border-color: var(--sp-border) !important; }
+html[data-theme="dark"] .module-filter-chip.active { color: #fff !important; background: var(--sp-primary) !important; border-color: var(--sp-primary) !important; }
+html[data-theme="dark"] .module-filter-chip:hover { background: var(--sp-primary-bg) !important; color: var(--sp-primary) !important; }
+
+/* StudyBot chat panel */
+html[data-theme="dark"] #studybot-panel { background: var(--sp-surface) !important; }
+html[data-theme="dark"] #studybot-messages { background: linear-gradient(180deg, #0d0c1a 0%, #1a1830 100%) !important; }
+html[data-theme="dark"] .studybot-msg.bot { background: var(--sp-primary-bg) !important; color: var(--sp-text) !important; }
+html[data-theme="dark"] .studybot-msg.user { color: #fff !important; }
+html[data-theme="dark"] #studybot-input-area { background: #12112a !important; border-color: var(--sp-border) !important; }
+html[data-theme="dark"] #studybot-input { background: transparent !important; color: var(--sp-text) !important; }
+html[data-theme="dark"] #studybot-input::placeholder { color: var(--sp-text-secondary) !important; }
+
+/* Schedule page — generated list items and controls */
+html[data-theme="dark"] .schedule-generated-item { color: var(--sp-text) !important; }
+html[data-theme="dark"] .schedule-mini-item { color: var(--sp-text) !important; }
+html[data-theme="dark"] .schedule-week-controls span { color: var(--sp-text) !important; }
+html[data-theme="dark"] .schedule-wire-content { color: var(--sp-text); }
+html[data-theme="dark"] .view-btn {
+  background: var(--sp-surface) !important;
+  color: var(--sp-text) !important;
+  border-color: var(--sp-border) !important;
+}
+html[data-theme="dark"] .view-btn.active {
+  background: var(--sp-primary) !important;
+  color: #fff !important;
+  border-color: var(--sp-primary) !important;
+}
+
+/* ── Mobile: undo sticky sidebar so it stacks vertically ── */
+@media (max-width: 800px) {
+  .wire-sidebar {
+    height: auto;
+    position: relative;
+    top: auto;
+    overflow-y: visible;
+    width: 100%;
+  }
+  .wire-dashboard { align-items: stretch; }
+}

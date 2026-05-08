@@ -1,0 +1,45 @@
+@model StudyPlanner.Models.Reminder
+
+@{
+    ViewData["Title"] = "Delete Reminder";
+    var taskTitle = ViewBag.TaskTitle as string ?? "Task";
+}
+
+<style>
+    header, footer { display: none; }
+    body { margin-bottom: 0; }
+</style>
+
+<div class="reminder-wire-page">
+    <header class="reminder-wire-navbar">
+        <div class="reminder-wire-brand">StudyPlanner</div>
+        <nav class="reminder-wire-nav">
+            <a asp-controller="Home" asp-action="Index">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index">Modules</a>
+            <a asp-controller="Task" asp-action="Index">Tasks</a>
+            <a asp-controller="Reminder" asp-action="Index" class="active">Reminders</a>
+            <a asp-controller="Settings" asp-action="Index">Settings</a>
+        </nav>
+    </header>
+
+    <main class="reminder-wire-content">
+        <h1>Delete Reminder</h1>
+
+        <section class="ai-plan-summary-card" style="max-width:520px;">
+            <h3 style="margin-bottom:12px;">Are you sure?</h3>
+            <p style="color:var(--sp-text-secondary);margin-bottom:20px;">
+                You are about to delete the reminder for <strong>@taskTitle</strong>
+                scheduled on <strong>@Model.ReminderDateTime.ToString("dd MMM yyyy 'at' h:mm tt")</strong>.
+                This cannot be undone.
+            </p>
+
+            <form asp-action="DeleteConfirmed" method="post" style="display:flex;gap:12px;">
+                <input type="hidden" name="id" value="@Model.ReminderId" />
+                <button type="submit" class="settings-danger-btn" style="cursor:pointer;border:none;">
+                    Yes, Delete
+                </button>
+                <a asp-action="Index" class="ai-plan-light-btn">Cancel</a>
+            </form>
+        </section>
+    </main>
+</div>

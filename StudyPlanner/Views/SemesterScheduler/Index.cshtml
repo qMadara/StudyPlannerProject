@@ -1,0 +1,189 @@
+@using StudyPlanner.Controllers
+@{
+    ViewData["Title"] = "Semester Scheduler";
+    var availableModules = ViewBag.AvailableModules as List<ModuleScheduleInfo> ?? new List<ModuleScheduleInfo>();
+    var defaultStartDate = ViewBag.DefaultStartDate as string ?? DateTime.Today.ToString("yyyy-MM-dd");
+    var noModules = ViewBag.NoModules != null && (bool)ViewBag.NoModules;
+}
+
+<style>
+    header, footer {
+        display: none;
+    }
+
+    body {
+        margin-bottom: 0;
+    }
+</style>
+
+<div class="ai-plan-wire-page">
+
+    <header class="ai-plan-wire-navbar">
+        <div class="ai-plan-wire-brand">StudyPlanner</div>
+        <nav class="ai-plan-wire-nav">
+            <a asp-controller="Home" asp-action="Index">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index">Modules</a>
+            <a asp-controller="Task" asp-action="Index">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index">Progress</a>
+            <a asp-controller="SemesterScheduler" asp-action="Index" class="active">AI Semester</a>
+        </nav>
+    </header>
+
+    <main class="ai-plan-wire-content">
+
+        <h1>AI Semester Scheduler</h1>
+        <p class="ai-plan-subtext">
+            Select your modules, set your semester dates, and let the AI automatically
+            build a full semester study schedule and create all your tasks in one go.
+        </p>
+
+        @if (TempData["Error"] != null)
+        {
+            <div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:14px 18px;margin-bottom:20px;color:#b91c1c;font-size:14px;">
+                ⚠️ @TempData["Error"]
+            </div>
+        }
+
+        @if (noModules)
+        {
+            <section class="ai-plan-summary-card" style="text-align:center;padding:40px;">
+                <h3 style="margin-bottom:12px;">No modules with topics found</h3>
+                <p style="color:var(--sp-text-secondary);margin-bottom:20px;">
+                    To use the AI Semester Scheduler you need at least one module with a parsed syllabus.
+                    Upload a syllabus for your module and let the AI extract the topics first.
+                </p>
+                <a asp-controller="Syllabus" asp-action="Create" class="ai-plan-dark-btn" style="text-decoration:none;">
+                    + Upload a Syllabus
+                </a>
+            </section>
+        }
+        else
+        {
+            <form asp-controller="SemesterScheduler" asp-action="Generate" method="post" id="scheduleForm">
+
+                <div class="ai-plan-main-grid">
+
+                    <section class="ai-plan-list-panel">
+                        <div class="ai-plan-panel-header">
+                            <h3>Select Modules to Schedule</h3>
+                        </div>
+
+                        <div class="ai-plan-list-scroll" style="padding:8px 0;">
+                            @foreach (var module in availableModules)
+                            {
+                                <div class="ai-plan-session-card" style="cursor:default;">
+                                    <div style="display:flex;align-items:center;gap:12px;">
+                                        <input type="checkbox"
+                                               name="selectedModuleIds"
+                                               value="@module.ModuleId"
+                                               id="mod_@module.ModuleId"
+                                               checked
+                                               style="width:18px;height:18px;cursor:pointer;accent-color:var(--sp-primary);" />
+                                        <label for="mod_@module.ModuleId" style="cursor:pointer;flex:1;">
+                                            <strong>@module.ModuleName</strong>
+                                            @if (!string.IsNullOrEmpty(module.ModuleCode))
+                                            {
+                                                <span style="color:var(--sp-text-secondary);font-size:13px;margin-left:6px;">(@module.ModuleCode)</span>
+                                            }
+                                            <div style="font-size:13px;color:var(--sp-text-secondary);margin-top:2px;">
+                                                📖 @module.TopicCount topic@(module.TopicCount == 1 ? "" : "s") ready
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </section>
+
+                    <aside class="ai-plan-stats-panel">
+                        <div class="ai-plan-panel-header">
+                            <h3>Semester Settings</h3>
+                        </div>
+
+                        <div class="ai-plan-stats-body" style="padding:20px;display:flex;flex-direction:column;gap:16px;">
+
+                            <div>
+                                <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--sp-text-secondary);">
+                                    Semester Start Date
+                                </label>
+                                <input type="date"
+                                       name="semesterStartDate"
+                                       value="@defaultStartDate"
+                                       required
+                                       style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;color:inherit;background:#fff;" />
+                            </div>
+
+                            <div>
+                                <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--sp-text-secondary);">
+                                    Semester Length (weeks)
+                                </label>
+                                <input type="number"
+                                       name="semesterWeeks"
+                                       value="12"
+                                       min="4"
+                                       max="52"
+                                       required
+                                       style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;color:inherit;background:#fff;" />
+                            </div>
+
+                            <div>
+                                <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--sp-text-secondary);">
+                                    Weekly Study Hours (per module)
+                                </label>
+                                <input type="number"
+                                       name="weeklyHoursPerModule"
+                                       value="8"
+                                       min="1"
+                                       max="40"
+                                       required
+                                       style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;color:inherit;background:#fff;" />
+                            </div>
+
+                            <div>
+                                <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--sp-text-secondary);">
+                                    Planning Style
+                                </label>
+                                <select name="planningStyle"
+                                        style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;color:inherit;background:#fff;">
+                                    <option value="Balanced">Balanced — Even spread across weeks</option>
+                                    <option value="Intensive">Intensive — More tasks per week</option>
+                                    <option value="Gradual">Gradual — Start slow, ramp up</option>
+                                </select>
+                            </div>
+
+                            <div style="padding-top:8px;border-top:1px solid #e2e8f0;">
+                                <div style="font-size:12px;color:var(--sp-text-secondary);line-height:1.6;">
+                                    The AI will distribute tasks across your semester, alternating between modules and setting due dates automatically.
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+
+                </div>
+
+                <div class="ai-plan-actions">
+                    <button type="submit" class="ai-plan-dark-btn" id="generateBtn" style="cursor:pointer;border:none;">
+                        🤖 Generate Semester Schedule &amp; Create Tasks
+                    </button>
+                    <a asp-controller="Task" asp-action="Index" class="ai-plan-light-btn">View Existing Tasks</a>
+                    <a asp-controller="Syllabus" asp-action="Index" class="ai-plan-light-btn">Manage Syllabi</a>
+                </div>
+
+            </form>
+        }
+
+    </main>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('scheduleForm')?.addEventListener('submit', function () {
+            var btn = document.getElementById('generateBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Generating schedule... this may take a moment';
+            }
+        });
+    </script>
+}

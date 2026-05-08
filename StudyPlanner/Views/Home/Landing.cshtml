@@ -1,0 +1,127 @@
+@{
+    ViewData["Title"] = "StudyPlanner";
+}
+
+<div class="landing-page">
+    <header class="landing-header">
+        <div class="landing-brand">
+            <img src="/images/logo.svg" alt="StudyPlanner Logo" class="landing-logo" />
+            <span>StudyPlanner</span>
+        </div>
+
+        <nav class="landing-nav">
+            <a href="#features">Features</a>
+            <a href="#why">Why StudyPlanner</a>
+            <a asp-controller="Account" asp-action="Login">Log In</a>
+        </nav>
+    </header>
+
+    <section class="landing-hero">
+        <div class="landing-hero-content">
+            <h1>Plan Your Academic Success</h1>
+            <p>
+                Stay on top of modules, tasks, reminders, schedules, and progress
+                in one simple planner built for students.
+            </p>
+
+            <div class="landing-hero-buttons">
+                <a asp-controller="Account" asp-action="Register" class="landing-btn landing-btn-primary">Get Started</a>
+                <a asp-controller="Account" asp-action="Login" class="landing-btn landing-btn-secondary">Log In</a>
+            </div>
+        </div>
+
+        <div class="landing-hero-preview">
+            <div class="landing-mini-top">Dashboard Preview</div>
+
+            <div class="landing-mini-cards">
+                <div class="landing-mini-card">
+                    <span>Modules</span>
+                    <strong>4</strong>
+                </div>
+                <div class="landing-mini-card">
+                    <span>Tasks</span>
+                    <strong>12</strong>
+                </div>
+                <div class="landing-mini-card">
+                    <span>Progress</span>
+                    <strong>78%</strong>
+                </div>
+            </div>
+
+            <div class="landing-mini-list">
+                <div class="landing-mini-item">Review chemistry notes</div>
+                <div class="landing-mini-item">Complete math problem set</div>
+                <div class="landing-mini-item">Check upcoming reminders</div>
+            </div>
+        </div>
+    </section>
+
+    <section id="features" class="landing-section">
+        <div class="landing-section-tag">FEATURES</div>
+        <h2>Everything You Need to Stay Organised</h2>
+
+        <div class="landing-feature-grid">
+            <div class="landing-feature-card">
+                <div class="landing-feature-icon">📋</div>
+                <h3>Task Management</h3>
+                <p>Track assignments, deadlines, and study work in one place.</p>
+            </div>
+
+            <div class="landing-feature-card">
+                <div class="landing-feature-icon">🤖</div>
+                <h3>AI Study Planning</h3>
+                <p>Get simple study guidance based on your syllabus and reminders.</p>
+            </div>
+
+            <div class="landing-feature-card">
+                <div class="landing-feature-icon">📊</div>
+                <h3>Progress Tracking</h3>
+                <p>See completed work, pending tasks, and your overall progress clearly.</p>
+            </div>
+
+            <div class="landing-feature-card">
+                <div class="landing-feature-icon">🔔</div>
+                <h3>Reminders & Calendar</h3>
+                <p>Keep up with important dates and manage reminders more easily.</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="why" class="landing-section landing-why">
+        <div class="landing-section-tag">WHY STUDYPLANNER</div>
+        <h2>Built for Student Life</h2>
+        <p class="landing-section-text">
+            StudyPlanner is made for students who want a simple way to manage
+            courses, tasks, reminders, and study plans without jumping between different apps.
+        </p>
+
+        <div class="landing-benefit-grid">
+            <div class="landing-benefit-box">
+                <h3>One place for everything</h3>
+                <p>Keep modules, tasks, schedules, reminders, and progress together.</p>
+            </div>
+
+            <div class="landing-benefit-box">
+                <h3>Simple to use</h3>
+                <p>A clean interface that helps you focus on studying, not confusion.</p>
+            </div>
+
+            <div class="landing-benefit-box">
+                <h3>Made to grow</h3>
+                <p>Start with planning basics now and improve with AI-supported features later.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-section landing-final-cta">
+        <h2>Start Organising Your Study Life Today</h2>
+        <p class="landing-section-text">
+            Create your account and begin planning smarter.
+        </p>
+
+        <div class="landing-hero-buttons">
+            <a asp-controller="Account" asp-action="Register" class="landing-btn landing-btn-primary">Create Account</a>
+            <a asp-controller="Account" asp-action="Login" class="landing-btn landing-btn-secondary">Log In</a>
+        </div>
+    </section>
+</div>

@@ -1,0 +1,90 @@
+@model List<StudyPlanner.Models.QuizQuestion>
+
+@{
+    ViewData["Title"] = "Quiz";
+    var topic = ViewBag.Topic as StudyPlanner.Models.SyllabusTopic;
+}
+
+<style>
+    header, footer { display: none; }
+    body { margin-bottom: 0; }
+</style>
+
+<div class="ai-plan-wire-page">
+    <header class="ai-plan-wire-navbar">
+        <div class="ai-plan-wire-brand">StudyPlanner</div>
+        <nav class="ai-plan-wire-nav">
+            <a asp-controller="Home" asp-action="Index">Dashboard</a>
+            <a asp-controller="Task" asp-action="Index">Tasks</a>
+            <a asp-controller="Progress" asp-action="Index">Progress</a>
+        </nav>
+    </header>
+
+    <main class="ai-plan-wire-content">
+
+        <h1 style="margin-bottom:4px;">📝 Topic Quiz</h1>
+        <p class="ai-plan-subtext" style="margin-bottom:24px;">
+            <strong>@topic?.TopicTitle</strong> — Answer all @Model.Count questions, then submit to check your understanding.
+            You need <strong>70%</strong> or higher to pass.
+        </p>
+
+        @if (Model.Count == 0)
+        {
+            <div class="ai-plan-empty-box" style="padding:40px;text-align:center;">
+                <p>The AI could not generate quiz questions for this topic. Try regenerating.</p>
+                <form asp-controller="Quiz" asp-action="Regenerate" method="post" style="margin-top:16px;">
+                    <input type="hidden" name="topicId" value="@topic?.SyllabusTopicId" />
+                    <button type="submit" class="ai-plan-dark-btn" style="cursor:pointer;border:none;">🔄 Regenerate Questions</button>
+                </form>
+            </div>
+        }
+        else
+        {
+            <form asp-controller="Quiz" asp-action="Submit" method="post">
+                <input type="hidden" name="topicId" value="@topic?.SyllabusTopicId" />
+
+                @for (int i = 0; i < Model.Count; i++)
+                {
+                    var q = Model[i];
+                    <div style="background:var(--sp-surface);border:1px solid var(--sp-border);border-radius:var(--sp-radius);padding:24px;margin-bottom:16px;box-shadow:var(--sp-shadow);">
+                        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+                            <span style="background:var(--sp-primary);color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;">
+                                @(i + 1)
+                            </span>
+                            <h3 style="margin:0;font-size:16px;font-weight:600;line-height:1.4;">@q.QuestionText</h3>
+                        </div>
+
+                        <div style="display:flex;flex-direction:column;gap:10px;margin-left:44px;">
+                            @{
+                                var options = new[] {
+                                    ("A", q.OptionA),
+                                    ("B", q.OptionB),
+                                    ("C", q.OptionC),
+                                    ("D", q.OptionD)
+                                };
+                            }
+                            @foreach (var (letter, text) in options)
+                            {
+                                <label style="display:flex;align-items:center;gap:10px;padding:10px 16px;border:1px solid var(--sp-border);border-radius:var(--sp-radius-xs);cursor:pointer;transition:all 0.15s;background:#fff;"
+                                       onmouseover="this.style.borderColor='var(--sp-primary)';this.style.background='var(--sp-primary-bg)'"
+                                       onmouseout="this.style.borderColor='var(--sp-border)';this.style.background='#fff'">
+                                    <input type="radio" name="answers[@q.QuizQuestionId]" value="@letter"
+                                           style="accent-color:var(--sp-primary);width:18px;height:18px;" required />
+                                    <span style="font-weight:600;color:var(--sp-primary);min-width:20px;">@letter.</span>
+                                    <span>@text</span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <div style="display:flex;gap:12px;margin-top:24px;margin-bottom:40px;">
+                    <button type="submit" class="ai-plan-dark-btn" style="cursor:pointer;border:none;padding:14px 36px;font-size:16px;">
+                        Submit Answers
+                    </button>
+                    <a asp-controller="Task" asp-action="Index" class="ai-plan-light-btn">Cancel</a>
+                </div>
+            </form>
+        }
+    </main>
+</div>

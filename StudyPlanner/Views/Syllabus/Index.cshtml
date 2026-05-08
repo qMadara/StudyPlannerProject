@@ -1,0 +1,94 @@
+﻿@model List<StudyPlanner.Models.Syllabus>
+
+@{
+    ViewData["Title"] = "Syllabi";
+}
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Syllabus" asp-action="Index" class="wire-nav-item active">Syllabus</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Syllabus</h2>
+        </div>
+
+        <div class="page-container">
+            <div class="syllabus-top-row">
+                <h1 class="page-title">Syllabi</h1>
+                <a asp-controller="Syllabus" asp-action="Create" class="add-syllabus-btn">Add Syllabus</a>
+            </div>
+
+            @if (Model.Count == 0)
+            {
+                <div class="empty-state-box">
+                    <p>No syllabus added yet.</p>
+                </div>
+            }
+            else
+            {
+                <div class="syllabus-grid">
+                    @foreach (var syllabus in Model)
+                    {
+                        <div class="syllabus-card-custom">
+                            <h3>Module ID: @syllabus.ModuleId</h3>
+                            <p class="syllabus-date-text">Uploaded: @syllabus.UploadDate.ToString("dd MMM yyyy")</p>
+
+                            <hr />
+
+                            <div class="syllabus-info-row">
+                                <span>Study Period:</span>
+                                <span>@syllabus.StudyPeriod</span>
+                            </div>
+
+                            <div class="syllabus-info-row">
+                                <span>Weekly Hours:</span>
+                                <span>@syllabus.WeeklyStudyHours</span>
+                            </div>
+
+                            <div class="syllabus-info-row">
+                                <span>Planning Style:</span>
+                                <span>@syllabus.PlanningStyle</span>
+                            </div>
+
+                            <div class="syllabus-text-preview">
+                                @syllabus.RawText
+                            </div>
+
+                            <a asp-controller="AIPlanReview"
+                               asp-action="Index"
+                               asp-route-id="@syllabus.SyllabusId"
+                               class="review-plan-btn">
+                                Review Plan
+                            </a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </main>
+</div>

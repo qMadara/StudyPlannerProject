@@ -1,0 +1,66 @@
+@model List<StudyPlanner.Models.Module>
+@{
+    ViewData["Title"] = "Select Module - Materials";
+}
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item active">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Module Materials</h2>
+        </div>
+
+        <div class="page-container">
+            <div class="topics-header" style="margin-bottom:24px;">
+                <h1 style="font-size:24px; font-weight:800; color:var(--sp-text);">Select a Module to Manage Materials</h1>
+                <p style="color:var(--sp-text-secondary);">Upload slides, briefs, and notes to help the AI generate your plan.</p>
+            </div>
+
+            @if (!Model.Any())
+            {
+                <div class="empty-state-box" style="text-align:center; padding:60px;">
+                    <h3 style="color:var(--sp-text-secondary);">No modules found.</h3>
+                    <p>Create a module first to start uploading materials.</p>
+                    <a asp-controller="Module" asp-action="Create" class="add-module-btn" style="text-decoration:none; margin-top:20px; display:inline-block;">+ Create Module</a>
+                </div>
+            }
+            else
+            {
+                <div class="tasks-grid">
+                    @foreach (var module in Model)
+                    {
+                        <div class="task-card-custom" style="padding: 24px;">
+                            <div class="task-card-top" style="margin-bottom: 12px;">
+                                <h3 style="font-size:18px;">@module.ModuleName</h3>
+                                <span class="task-priority-badge low">@module.ModuleCode</span>
+                            </div>
+                            
+                            <div style="margin-top:20px;">
+                                <a asp-action="Index" asp-route-moduleId="@module.ModuleId" class="module-open-btn" style="text-decoration:none; display:block; text-align:center;">
+                                    Manage Materials →
+                                </a>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </main>
+</div>

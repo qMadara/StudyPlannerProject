@@ -1,0 +1,269 @@
+@{
+    ViewData["Title"] = "Quiz Result";
+    var attempt    = ViewBag.Attempt    as StudyPlanner.Models.TaskQuizAttempt;
+    var results    = ViewBag.Results    as List<StudyPlanner.Controllers.QuizAnswerRow>;
+    var task       = ViewBag.Task       as StudyPlanner.Models.TaskItem;
+    var moduleName = ViewBag.ModuleName as string ?? "";
+
+    bool passed  = attempt?.Passed ?? false;
+    double score = attempt?.ScorePercentage ?? 0;
+}
+
+<style>
+    header, footer { display: none; }
+
+    .result-hero {
+        text-align: center;
+        padding: 32px 24px;
+        background: var(--sp-surface);
+        border: 1px solid var(--sp-border);
+        border-radius: 14px;
+        margin-bottom: 20px;
+    }
+    .result-score-ring {
+        width: 100px; height: 100px;
+        border-radius: 50%;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        margin: 0 auto 16px;
+        font-weight: 800; color: #fff;
+    }
+    .result-score-ring .rr-pct { font-size: 28px; line-height: 1; }
+    .result-score-ring .rr-lbl { font-size: 11px; font-weight: 700; opacity: 0.9; margin-top: 2px; }
+    .result-badge {
+        display: inline-block;
+        padding: 6px 20px;
+        border-radius: 20px;
+        font-size: 15px;
+        font-weight: 800;
+        margin-bottom: 10px;
+    }
+    .result-detail {
+        font-size: 15px;
+        color: var(--sp-text-secondary);
+        margin: 0;
+    }
+
+    .answer-card {
+        background: var(--sp-surface);
+        border: 1px solid var(--sp-border);
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin-bottom: 12px;
+    }
+    .answer-card.correct { border-color: #86efac; background: #f0fdf4; }
+    .answer-card.wrong   { border-color: #fca5a5; background: #fef2f2; }
+    .answer-q {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--sp-text);
+        margin: 0 0 12px;
+        line-height: 1.5;
+    }
+    .answer-options {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+    @@media (max-width: 600px) { .answer-options { grid-template-columns: 1fr; } }
+    .answer-opt {
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        border: 1px solid var(--sp-border);
+        background: var(--sp-bg);
+        color: var(--sp-text);
+        display: flex; gap: 8px;
+    }
+    .answer-opt.user-choice   { border-color: #f97316; background: #fff7ed; font-weight: 700; }
+    .answer-opt.correct-ans   { border-color: #22c55e; background: #dcfce7; font-weight: 700; color: #166534; }
+    .answer-opt.both          { border-color: #22c55e; background: #dcfce7; font-weight: 700; color: #166534; }
+    .answer-opt-letter {
+        font-weight: 800;
+        font-size: 12px;
+        flex-shrink: 0;
+    }
+    .answer-verdict {
+        font-size: 13px;
+        font-weight: 700;
+        margin-top: 4px;
+    }
+    .answer-verdict.ok  { color: #16a34a; }
+    .answer-verdict.bad { color: #dc2626; }
+    .answer-feedback {
+        margin-top: 10px;
+        padding: 10px 14px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        border-radius: 8px;
+        font-size: 13px;
+        color: #1e40af;
+        line-height: 1.6;
+    }
+    .answer-feedback strong {
+        display: block;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        margin-bottom: 3px;
+        color: #1d4ed8;
+    }
+
+    .result-action-btn {
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 12px 24px;
+        border-radius: 10px;
+        font-size: 14px; font-weight: 700;
+        border: none; cursor: pointer; text-decoration: none;
+        transition: opacity 0.15s;
+    }
+    .result-action-btn:hover { opacity: 0.88; text-decoration: none; }
+    .result-action-btn.primary { background: #16a34a; color: #fff; }
+    .result-action-btn.quiz    { background: #7c3aed; color: #fff; }
+    .result-action-btn.ghost   { background: var(--sp-surface); color: var(--sp-text-secondary); border: 1px solid var(--sp-border); }
+</style>
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home"           asp-action="Index"        class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module"         asp-action="Index"        class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task"           asp-action="Index"        class="wire-nav-item active">Tasks</a>
+            <a asp-controller="StudySchedule"  asp-action="Index"        class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress"       asp-action="Index"        class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder"       asp-action="Index"        class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar"       asp-action="Index"        class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings"       asp-action="Index"        class="wire-nav-item">Settings</a>
+        </nav>
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>
+                Quiz Result
+                @if (!string.IsNullOrEmpty(moduleName))
+                {
+                    <span class="task-topbar-module-tag">@moduleName</span>
+                }
+            </h2>
+        </div>
+
+        <div class="page-container" style="max-width:720px;">
+
+            @* ── Score hero ── *@
+            <div class="result-hero">
+                <div class="result-score-ring" style="background:@(passed ? "#16a34a" : "#dc2626");">
+                    <span class="rr-pct">@score.ToString("0")%</span>
+                    <span class="rr-lbl">SCORE</span>
+                </div>
+
+                <div class="result-badge" style="background:@(passed ? "#dcfce7" : "#fee2e2"); color:@(passed ? "#166534" : "#b91c1c");">
+                    @if (passed) { <text>🎉 Passed!</text> } else { <text>❌ Not Passed</text> }
+                </div>
+
+                @if (attempt != null)
+                {
+                    <p class="result-detail">
+                        You got <strong>@attempt.CorrectAnswers</strong> out of <strong>@attempt.TotalQuestions</strong> correct.
+                        Pass mark is 70%.
+                    </p>
+                }
+            </div>
+
+            @* ── Actions ── *@
+            <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px;">
+                @if (passed && task != null && task.Status != "Completed")
+                {
+                    <form asp-controller="Task" asp-action="UpdateStatus" method="post" style="margin:0;">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id"     value="@task.TaskItemId" />
+                        <input type="hidden" name="status" value="Completed" />
+                        <button type="submit" class="result-action-btn primary">✓ Mark Task as Completed</button>
+                    </form>
+                }
+                @if (task != null)
+                {
+                    <a asp-controller="Task" asp-action="TakeQuiz" asp-route-id="@task.TaskItemId"
+                       class="result-action-btn quiz">🔄 Retake Quiz</a>
+                    <a asp-controller="Task" asp-action="Details" asp-route-id="@task.TaskItemId"
+                       class="result-action-btn ghost">← Back to Task</a>
+                }
+            </div>
+
+            @* ── Per-question breakdown ── *@
+            @if (results != null && results.Count > 0)
+            {
+                <h3 style="font-size:15px; font-weight:800; color:var(--sp-text); margin:0 0 14px;">Answer Review</h3>
+
+                @for (int i = 0; i < results.Count; i++)
+                {
+                    var r = results[i];
+                    string cardClass = r.IsCorrect ? "correct" : "wrong";
+                    <div class="answer-card @cardClass">
+                        <div class="answer-q">@(i + 1). @r.QuestionText</div>
+                        <div class="answer-options">
+                            @foreach (var opt in new[] {
+                                new { Letter = "A", Text = r.OptionA },
+                                new { Letter = "B", Text = r.OptionB },
+                                new { Letter = "C", Text = r.OptionC },
+                                new { Letter = "D", Text = r.OptionD }
+                            })
+                            {
+                                bool isCorrect  = opt.Letter.Equals(r.CorrectAnswer, StringComparison.OrdinalIgnoreCase);
+                                bool isUser     = opt.Letter.Equals(r.UserAnswer,    StringComparison.OrdinalIgnoreCase);
+                                string optClass = (isCorrect && isUser) ? "both" : isCorrect ? "correct-ans" : isUser ? "user-choice" : "";
+                                <div class="answer-opt @optClass">
+                                    <span class="answer-opt-letter">@opt.Letter</span>
+                                    @opt.Text
+                                    @if (isCorrect && isUser) { <text> ✓</text> }
+                                    else if (isCorrect)       { <text> ✓</text> }
+                                    else if (isUser)          { <text> ✗</text> }
+                                </div>
+                            }
+                        </div>
+                        <div class="answer-verdict @(r.IsCorrect ? "ok" : "bad")">
+                            @if (r.IsCorrect)
+                            {
+                                <text>✓ Correct</text>
+                            }
+                            else
+                            {
+                                <text>✗ Incorrect — correct answer: @r.CorrectAnswer</text>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(r.Feedback))
+                        {
+                            <div class="answer-feedback">
+                                <strong>💡 Why this is correct</strong>
+                                @r.Feedback
+                            </div>
+                        }
+                    </div>
+                }
+            }
+
+            <div style="padding-top:16px; border-top:1px solid var(--sp-border); margin-top:8px;">
+                @if (task != null)
+                {
+                    <a asp-controller="Task" asp-action="Details" asp-route-id="@task.TaskItemId"
+                       class="result-action-btn ghost">← Back to Task</a>
+                }
+            </div>
+        </div>
+    </main>
+</div>

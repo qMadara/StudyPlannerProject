@@ -1,0 +1,57 @@
+@model StudyPlanner.Models.Reminder
+
+@{
+    ViewData["Title"] = "Edit Reminder";
+    var taskTitle = ViewBag.TaskTitle as string ?? "Task";
+}
+
+<style>
+    header, footer { display: none; }
+    body { margin-bottom: 0; }
+</style>
+
+<div class="reminder-wire-page">
+    <header class="reminder-wire-navbar">
+        <div class="reminder-wire-brand">StudyPlanner</div>
+        <nav class="reminder-wire-nav">
+            <a asp-controller="Home" asp-action="Index">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index">Modules</a>
+            <a asp-controller="Task" asp-action="Index">Tasks</a>
+            <a asp-controller="Reminder" asp-action="Index" class="active">Reminders</a>
+            <a asp-controller="Settings" asp-action="Index">Settings</a>
+        </nav>
+    </header>
+
+    <main class="reminder-wire-content">
+        <h1>Edit Reminder</h1>
+        <p class="ai-plan-subtext">Editing reminder for: <strong>@taskTitle</strong></p>
+
+        <section class="ai-plan-summary-card" style="max-width:520px;">
+            <form asp-action="Edit" method="post">
+                <input type="hidden" asp-for="ReminderId" />
+                <input type="hidden" asp-for="TaskId" />
+
+                <div style="margin-bottom:18px;">
+                    <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--sp-text-secondary);">
+                        Reminder Date &amp; Time
+                    </label>
+                    <input asp-for="ReminderDateTime"
+                           type="datetime-local"
+                           style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;background:#fff;" />
+                </div>
+
+                <div style="margin-bottom:24px;display:flex;align-items:center;gap:10px;">
+                    <input asp-for="IsSent" type="checkbox" style="width:18px;height:18px;cursor:pointer;accent-color:var(--sp-primary);" />
+                    <label asp-for="IsSent" style="font-size:14px;cursor:pointer;">Mark as Sent</label>
+                </div>
+
+                <div style="display:flex;gap:12px;">
+                    <button type="submit" class="ai-plan-dark-btn" style="border:none;cursor:pointer;">
+                        Save Changes
+                    </button>
+                    <a asp-action="Index" class="ai-plan-light-btn">Cancel</a>
+                </div>
+            </form>
+        </section>
+    </main>
+</div>

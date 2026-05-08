@@ -1,0 +1,321 @@
+@{
+    ViewData["Title"] = "Settings";
+    var userFullName = ViewBag.UserFullName as string ?? "";
+    var userEmail = ViewBag.UserEmail as string ?? "";
+}
+
+<style>
+    header, footer {
+        display: none;
+    }
+
+    body {
+        margin-bottom: 0;
+    }
+</style>
+
+<div class="settings-wire-page">
+
+    <header class="settings-wire-navbar">
+        <div class="settings-wire-brand">StudyPlanner</div>
+
+        <nav class="settings-wire-nav">
+            <a asp-controller="Home" asp-action="Index">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index">Modules</a>
+            <a asp-controller="Task" asp-action="Index">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index">Progress</a>
+            <a asp-controller="Settings" asp-action="Index" class="active">Settings</a>
+        </nav>
+    </header>
+
+    <main class="settings-wire-content">
+
+        <h1>Settings</h1>
+
+        <!-- Profile Information -->
+        <section class="settings-section">
+            <div class="settings-section-header">
+                <h3>Profile Information</h3>
+            </div>
+
+            <div class="settings-section-body">
+
+                @if (TempData["ProfileMessage"] != null)
+                {
+                    <div style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:10px 14px;margin-bottom:14px;color:#166534;font-size:13px;">
+                        ✓ @TempData["ProfileMessage"]
+                    </div>
+                }
+                @if (TempData["ProfileError"] != null)
+                {
+                    <div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:10px 14px;margin-bottom:14px;color:#b91c1c;font-size:13px;">
+                        ⚠ @TempData["ProfileError"]
+                    </div>
+                }
+
+                <form asp-action="UpdateProfile" method="post">
+                    <div class="settings-two-col">
+                        <div class="settings-group">
+                            <label>Full Name</label>
+                            <input type="text" name="fullName" class="settings-input" value="@userFullName" required />
+                        </div>
+
+                        <div class="settings-group">
+                            <label>Email Address</label>
+                            <input type="email" name="email" class="settings-input" value="@userEmail" required />
+                        </div>
+                    </div>
+
+                    <button type="submit" class="settings-dark-btn">Save Profile</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Change Password -->
+        <section class="settings-section">
+            <div class="settings-section-header">
+                <h3>Change Password</h3>
+            </div>
+
+            <div class="settings-section-body">
+
+                @if (TempData["PasswordMessage"] != null)
+                {
+                    <div style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:10px 14px;margin-bottom:14px;color:#166534;font-size:13px;">
+                        ✓ @TempData["PasswordMessage"]
+                    </div>
+                }
+                @if (TempData["PasswordError"] != null)
+                {
+                    <div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:10px 14px;margin-bottom:14px;color:#b91c1c;font-size:13px;">
+                        ⚠ @TempData["PasswordError"]
+                    </div>
+                }
+
+                <form asp-action="ChangePassword" method="post">
+                    <div class="settings-group">
+                        <label>Current Password</label>
+                        <input type="password" name="currentPassword" class="settings-input" placeholder="Enter current password" required />
+                    </div>
+
+                    <div class="settings-two-col">
+                        <div class="settings-group">
+                            <label>New Password</label>
+                            <input type="password" name="newPassword" class="settings-input" placeholder="Min. 6 characters" required />
+                        </div>
+
+                        <div class="settings-group">
+                            <label>Confirm New Password</label>
+                            <input type="password" name="confirmPassword" class="settings-input" placeholder="Repeat new password" required />
+                        </div>
+                    </div>
+
+                    <button type="submit" class="settings-dark-btn">Change Password</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- General Preferences + Appearance + AI Preferences -->
+        <form asp-action="SavePreferences" method="post">
+
+            @if (TempData["PreferencesMessage"] != null)
+            {
+                <div style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:10px 14px;margin-bottom:14px;color:#166534;font-size:13px;">
+                    ✓ @TempData["PreferencesMessage"]
+                </div>
+            }
+
+            <section class="settings-section">
+                <div class="settings-section-header">
+                    <h3>General Preferences</h3>
+                </div>
+
+                <div class="settings-section-body">
+                    <div class="settings-group">
+                        <label>Preferred Study Style</label>
+                        <select name="studyStyle" class="settings-input">
+                            <option>Visual Learning</option>
+                            <option>Reading/Writing</option>
+                            <option>Auditory Learning</option>
+                            <option>Practice-Based</option>
+                        </select>
+                    </div>
+
+                    <div class="settings-group settings-small-group">
+                        <label>Weekly Study Hours Goal</label>
+
+                        <div class="settings-inline-field">
+                            <input type="number" name="weeklyHours" class="settings-input small-input" value="12" min="1" max="100" />
+                            <span>hours per week</span>
+                        </div>
+                    </div>
+
+                    <div class="settings-group">
+                        <label>Notification Preferences</label>
+
+                        <div class="settings-check-group">
+                            <label class="settings-check-item">
+                                <input type="checkbox" name="emailNotifications" value="true" checked />
+                                <div>
+                                    <strong>Email Notifications</strong>
+                                    <span>Receive emails for upcoming deadlines and reminders</span>
+                                </div>
+                            </label>
+
+                            <label class="settings-check-item">
+                                <input type="checkbox" name="pushNotifications" value="true" checked />
+                                <div>
+                                    <strong>Push Notifications</strong>
+                                    <span>Get browser notifications for study sessions</span>
+                                </div>
+                            </label>
+
+                            <label class="settings-check-item">
+                                <input type="checkbox" name="dailySummary" value="true" />
+                                <div>
+                                    <strong>Daily Summary</strong>
+                                    <span>Receive a daily email with your schedule summary</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <div class="settings-section-header">
+                    <h3>Appearance</h3>
+                </div>
+
+                <div class="settings-section-body">
+                    <div class="settings-group">
+                        <label>Theme</label>
+
+                        <div class="theme-grid">
+                            <label class="theme-card active">
+                                <div class="theme-top">
+                                    <input type="radio" name="theme" value="light" checked />
+                                    <div>
+                                        <strong>Light Mode</strong>
+                                        <span>Clean white background</span>
+                                    </div>
+                                </div>
+
+                                <div class="theme-preview light-preview">Preview</div>
+                            </label>
+
+                            <label class="theme-card">
+                                <div class="theme-top">
+                                    <input type="radio" name="theme" value="dark" />
+                                    <div>
+                                        <strong>Dark Mode</strong>
+                                        <span>Dark background</span>
+                                    </div>
+                                </div>
+
+                                <div class="theme-preview dark-preview">Preview</div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="settings-section settings-ai-section">
+                <div class="settings-section-header dark-header">
+                    <h3>AI Planning Preferences</h3>
+                </div>
+
+                <div class="settings-section-body">
+                    <div class="settings-group">
+                        <label>Planning Style</label>
+                        <select name="planningStyle" class="settings-input">
+                            <option>Balanced</option>
+                            <option>Intensive</option>
+                            <option>Flexible</option>
+                        </select>
+                        <p class="settings-help-text">How the AI should structure your study plan</p>
+                    </div>
+
+                    <div class="settings-group">
+                        <label>Preferred Session Length</label>
+                        <select name="sessionLength" class="settings-input">
+                            <option>Short (30-60 minutes)</option>
+                            <option>Medium (60-90 minutes)</option>
+                            <option>Long (90-120 minutes)</option>
+                        </select>
+                        <p class="settings-help-text">Default length for AI-generated study sessions</p>
+                    </div>
+
+                    <div class="settings-group">
+                        <label>Automatic Rescheduling</label>
+
+                        <div class="settings-check-group">
+                            <label class="settings-check-item">
+                                <input type="checkbox" name="autoReschedule" value="true" checked />
+                                <div>
+                                    <strong>Auto-Reschedule Missed Sessions</strong>
+                                    <span>AI will automatically suggest new times for missed study sessions</span>
+                                </div>
+                            </label>
+
+                            <label class="settings-check-item">
+                                <input type="checkbox" name="workloadBalancing" value="true" checked />
+                                <div>
+                                    <strong>Smart Workload Balancing</strong>
+                                    <span>AI will redistribute study hours when you fall behind schedule</span>
+                                </div>
+                            </label>
+
+                            <label class="settings-check-item">
+                                <input type="checkbox" name="breakReminders" value="true" />
+                                <div>
+                                    <strong>Break Reminders</strong>
+                                    <span>AI will suggest breaks during long study sessions</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <div class="settings-save-row">
+                <button type="submit" class="settings-dark-btn large-btn">Save All Changes</button>
+            </div>
+
+        </form>
+
+        <!-- Danger Zone -->
+        <section class="settings-danger-zone">
+            <h3>Danger Zone</h3>
+            <p>
+                Once you delete your account, there is no going back. All your study plans, tasks,
+                and progress data will be permanently deleted.
+            </p>
+
+            <form asp-action="DeleteAccount" method="post"
+                  onsubmit="return confirm('Are you absolutely sure? This will permanently delete all your data and cannot be undone.');">
+                <button type="submit" class="settings-danger-btn">Delete Account</button>
+            </form>
+        </section>
+
+    </main>
+</div>
+
+<script>
+    // Sync radio to current saved theme on load
+    (function () {
+        var saved = localStorage.getItem('sp-theme') || 'light';
+        document.querySelectorAll('input[name="theme"]').forEach(function (r) {
+            r.checked = r.value === saved;
+        });
+    })();
+
+    // Apply theme immediately when radio changes
+    document.querySelectorAll('input[name="theme"]').forEach(function (r) {
+        r.addEventListener('change', function () {
+            document.documentElement.setAttribute('data-theme', this.value);
+            localStorage.setItem('sp-theme', this.value);
+        });
+    });
+</script>

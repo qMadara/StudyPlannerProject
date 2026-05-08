@@ -1,0 +1,229 @@
+@model StudyPlanner.Models.ViewModels.DashboardViewModel
+
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item active">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@Model.FullName</div>
+                <a asp-controller="Settings" asp-action="Index" class="wire-profile-link" style="text-decoration:none;">View Profile</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Dashboard</h2>
+            <div class="wire-top-icons" style="position:relative;">
+                <div class="wire-icon-box" id="bell-btn" onclick="toggleNotifications()" title="Notifications" style="cursor:pointer;position:relative;">
+                    🔔
+                    @if (Model.Notifications.Any())
+                    {
+                        <span style="position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;border-radius:50%;font-size:11px;font-weight:700;width:18px;height:18px;display:flex;align-items:center;justify-content:center;line-height:1;">@(Model.Notifications.Count > 9 ? "9+" : Model.Notifications.Count.ToString())</span>
+                    }
+                </div>
+                <a asp-controller="Settings" asp-action="Index" class="wire-icon-box" title="Settings" style="text-decoration:none;">⚙</a>
+
+                <!-- Notification dropdown -->
+                <div id="notif-panel" style="display:none;position:absolute;top:calc(100% + 8px);right:0;width:340px;background:var(--sp-surface);border:1px solid var(--sp-border);border-radius:14px;box-shadow:var(--sp-shadow-lg);z-index:1000;overflow:hidden;">
+                    <div style="padding:14px 16px;border-bottom:1px solid var(--sp-border);display:flex;justify-content:space-between;align-items:center;">
+                        <strong style="font-size:14px;">Notifications</strong>
+                        @if (Model.Notifications.Any())
+                        {
+                            <span style="font-size:12px;color:var(--sp-text-secondary);">@Model.Notifications.Count unread</span>
+                        }
+                    </div>
+                    <div style="max-height:320px;overflow-y:auto;">
+                        @if (!Model.Notifications.Any())
+                        {
+                            <div style="padding:24px 16px;text-align:center;color:var(--sp-text-secondary);font-size:14px;">
+                                ✅ You're all caught up!
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var n in Model.Notifications)
+                            {
+                                var bg = n.Type == "danger" ? "#fff1f1" : n.Type == "warning" ? "#fffbeb" : "#eff6ff";
+                                var border = n.Type == "danger" ? "#fecaca" : n.Type == "warning" ? "#fde68a" : "#bfdbfe";
+                                <a href="@n.LinkUrl" style="display:flex;gap:10px;align-items:flex-start;padding:12px 16px;text-decoration:none;border-bottom:1px solid var(--sp-border);background:@bg;transition:filter 0.15s;" onmouseover="this.style.filter='brightness(0.97)'" onmouseout="this.style.filter=''">
+                                    <span style="font-size:18px;flex-shrink:0;margin-top:1px;">@n.Icon</span>
+                                    <span style="font-size:13px;color:var(--sp-text);line-height:1.5;">@n.Message</span>
+                                </a>
+                            }
+                        }
+                    </div>
+                    <div style="padding:10px 16px;border-top:1px solid var(--sp-border);text-align:center;">
+                        <a asp-controller="Reminder" asp-action="Index" style="font-size:13px;color:var(--sp-primary);text-decoration:none;font-weight:500;">View all reminders →</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <section class="wire-welcome">
+            @if (TempData["IsFirstLogin"]?.ToString() == "true")
+            {
+                <h1>Welcome, @Model.FullName! 👋</h1>
+                <p>Great to have you here. Let's get your studies organised.</p>
+            }
+            else
+            {
+                <h1>Welcome back, @Model.FullName</h1>
+                <p>Your study planner overview</p>
+            }
+        </section>
+
+        <section class="wire-summary-cards">
+            <div class="wire-summary-card">
+                <span class="wire-card-label">DUE TODAY</span>
+                <h2>@Model.DueTodayCount</h2>
+                <p>Tasks due today</p>
+            </div>
+
+            <div class="wire-summary-card">
+                <span class="wire-card-label">UPCOMING</span>
+                <h2>@Model.UpcomingCount</h2>
+                <p>Upcoming reminders</p>
+            </div>
+
+            <div class="wire-summary-card">
+                <span class="wire-card-label">PROGRESS</span>
+                <h2>@Model.ProgressPercentage.ToString("0")%</h2>
+                <p>Task completion rate</p>
+            </div>
+        </section>
+
+        <section class="wire-middle-grid">
+            <div class="wire-panel wire-schedule-panel">
+                <div class="wire-panel-header">
+                    <h3>Weekly Schedule</h3>
+                    <a asp-controller="StudySchedule" asp-action="Index">View Full →</a>
+                </div>
+
+                @if (Model.WeeklyScheduleItems.Any())
+                {
+                    @foreach (var item in Model.WeeklyScheduleItems)
+                    {
+                        var parts = item.Split(" — ", 2);
+                        <div class="wire-day-card" style="display:flex;align-items:center;gap:10px;">
+                            <span style="font-size:11px;font-weight:700;color:var(--sp-primary);min-width:60px;flex-shrink:0;">@(parts.Length > 1 ? parts[0] : "")</span>
+                            <div class="wire-event-box" style="flex:1;">@(parts.Length > 1 ? parts[1] : item)</div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="wire-day-card">
+                        <h4>Nothing due this week</h4>
+                        <p>Tasks with due dates this week will appear here.</p>
+                    </div>
+                }
+            </div>
+
+            <div class="wire-panel wire-focus-panel">
+                <h3>Focus Now</h3>
+
+                <div class="wire-focus-box">
+                    <p class="wire-small-label">NEXT BEST ACTION</p>
+                    <h4>@Model.FocusNow</h4>
+                    <p>Work on your most urgent item first.</p>
+                    <a asp-controller="Task" asp-action="Index" class="wire-start-btn">Open Tasks</a>
+                </div>
+
+                <div class="wire-ai-box">
+                    <h4>AI Recommendations</h4>
+
+                    @if (Model.AIRecommendations.Any())
+                    {
+                        @foreach (var item in Model.AIRecommendations)
+                        {
+                            <div class="wire-recommendation">@item</div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="wire-recommendation">No recommendations yet.</div>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <section class="wire-panel wire-priority-panel">
+            <div class="wire-panel-header">
+                <h3>Priority Tasks</h3>
+                <a asp-controller="Task" asp-action="Index">View All →</a>
+            </div>
+
+            @if (Model.PriorityTasks.Any())
+            {
+                @foreach (var task in Model.PriorityTasks)
+                {
+                    <div class="wire-task-item">
+                        <div class="wire-task-left">
+                            <form asp-controller="Task" asp-action="ToggleComplete" method="post" style="display:contents;">
+                                <input type="hidden" name="id" value="@task.TaskItemId" />
+                                <input type="hidden" name="returnUrl" value="/" />
+                                <button type="submit" class="wire-check-box" title="Toggle complete"
+                                    style="border:none;cursor:pointer;background:@(task.IsCompleted ? "var(--sp-primary)" : "var(--sp-primary-bg)");flex-shrink:0;"></button>
+                            </form>
+                            <div>
+                                <h4 style="@(task.IsCompleted ? "text-decoration:line-through;opacity:0.6;" : "")">@task.Title</h4>
+                                <p>@task.Description</p>
+                                <small>@task.DueText</small>
+                            </div>
+                        </div>
+                        <span class="wire-badge @(task.Priority.ToLower() == "high" ? "high" : "medium")">
+                            @task.Priority
+                        </span>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="wire-task-item">
+                    <div class="wire-task-left">
+                        <div>
+                            <h4>No tasks yet</h4>
+                            <p>Add tasks to see your priority list here.</p>
+                        </div>
+                    </div>
+                </div>
+            }
+        </section>
+    </main>
+</div>
+
+<script>
+    function toggleNotifications() {
+        var panel = document.getElementById('notif-panel');
+        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    }
+    document.addEventListener('click', function (e) {
+        var btn = document.getElementById('bell-btn');
+        var panel = document.getElementById('notif-panel');
+        if (panel && btn && !btn.contains(e.target) && !panel.contains(e.target)) {
+            panel.style.display = 'none';
+        }
+    });
+</script>

@@ -1,0 +1,339 @@
+@model List<StudyPlanner.Services.StudyPlanItem>
+
+@{
+    ViewData["Title"] = "AI Plan Review";
+
+    var syllabus = ViewBag.Syllabus as StudyPlanner.Models.Syllabus;
+    var topics = ViewBag.Topics as List<StudyPlanner.Models.SyllabusTopic>;
+    var moduleName = ViewBag.ModuleName as string;
+
+    var planItems = Model ?? new List<StudyPlanner.Services.StudyPlanItem>();
+    var totalSessions = planItems.Count;
+    var weeklyHours = syllabus?.WeeklyStudyHours ?? 0;
+    var totalMinutes = planItems.Sum(p => p.EstimatedMinutes);
+    var totalHours = Math.Round(totalMinutes / 60.0, 1);
+
+    var weekGroups = planItems.GroupBy(p => p.WeekNumber).OrderBy(g => g.Key);
+}
+
+<style>
+    header, footer { display: none; }
+    body { margin-bottom: 0; }
+
+    .ai-msg-banner {
+        background: #d1fae5;
+        border: 1px solid #6ee7b7;
+        color: #065f46;
+        padding: 12px 20px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+        font-weight: 600;
+        font-size: 14px;
+    }
+
+    .ai-plan-summary-card {
+        background: var(--sp-surface);
+        border: 1px solid var(--sp-border);
+        border-radius: 14px;
+        padding: 20px 24px;
+        margin-bottom: 24px;
+    }
+    .ai-plan-summary-card h3 {
+        margin: 0 0 16px;
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--sp-text);
+    }
+    .ai-plan-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+    }
+    .ai-plan-summary-grid > div {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .ai-plan-summary-grid span {
+        font-size: 12px;
+        color: var(--sp-text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    .ai-plan-summary-grid strong {
+        font-size: 15px;
+        color: var(--sp-text);
+    }
+
+    .ai-plan-main-grid {
+        display: grid;
+        grid-template-columns: 1fr 280px;
+        gap: 20px;
+        align-items: start;
+    }
+
+    .ai-plan-list-panel, .ai-plan-stats-panel {
+        background: var(--sp-surface);
+        border: 1px solid var(--sp-border);
+        border-radius: 14px;
+        overflow: hidden;
+    }
+    .ai-plan-panel-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--sp-border);
+        background: var(--sp-bg);
+    }
+    .ai-plan-panel-header h3 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--sp-text);
+    }
+    .ai-plan-list-scroll {
+        max-height: 520px;
+        overflow-y: auto;
+    }
+    .ai-plan-session-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--sp-border);
+        gap: 12px;
+    }
+    .ai-plan-session-card:last-child { border-bottom: none; }
+    .ai-plan-session-card h4 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--sp-text);
+    }
+    .ai-plan-priority-badge {
+        background: var(--sp-primary-soft, #ede9fe);
+        color: var(--sp-primary);
+        font-size: 11px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 20px;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .ai-plan-empty-box {
+        padding: 40px 24px;
+        text-align: center;
+        color: var(--sp-text-secondary);
+        font-size: 14px;
+    }
+
+    .ai-plan-stats-body { padding: 16px 20px; }
+    .ai-plan-stat-block {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--sp-border);
+    }
+    .ai-plan-stat-block span { font-size: 13px; color: var(--sp-text-secondary); }
+    .ai-plan-stat-block strong { font-size: 15px; font-weight: 700; color: var(--sp-text); }
+    .ai-plan-stat-block:last-of-type { border-bottom: none; }
+    .ai-plan-balance-block { padding-top: 12px; }
+    .ai-plan-balance-block > span { font-size: 12px; color: var(--sp-text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+    .ai-plan-balance-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 10px;
+    }
+    .ai-plan-balance-row p { margin: 0; font-size: 13px; color: var(--sp-text-secondary); }
+    .ai-plan-balance-row strong { font-size: 13px; font-weight: 700; color: var(--sp-text); }
+    .ai-plan-progress-line {
+        height: 6px;
+        background: var(--sp-border);
+        border-radius: 3px;
+        margin: 8px 0;
+        overflow: hidden;
+    }
+    .ai-plan-progress-line > div {
+        height: 100%;
+        background: var(--sp-primary);
+        border-radius: 3px;
+    }
+
+    .ai-plan-actions {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 24px;
+    }
+    .ai-plan-dark-btn {
+        background: var(--sp-primary);
+        color: #fff;
+        padding: 12px 24px;
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 14px;
+        text-decoration: none;
+        border: none;
+        cursor: pointer;
+        display: inline-block;
+    }
+    .ai-plan-dark-btn:hover { opacity: 0.9; color: #fff; }
+    .ai-plan-light-btn {
+        background: var(--sp-surface);
+        color: var(--sp-text);
+        border: 1px solid var(--sp-border);
+        padding: 12px 20px;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 14px;
+        text-decoration: none;
+        display: inline-block;
+    }
+    .ai-plan-light-btn:hover { background: var(--sp-bg); }
+</style>
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item active">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <div>
+                <h2>AI Plan Review</h2>
+                <p style="color:var(--sp-text-secondary); margin:4px 0 0; font-size:14px;">
+                    @moduleName &mdash; @(topics?.Count ?? 0) topics &mdash; @syllabus?.StudyPeriod
+                </p>
+            </div>
+        </div>
+
+        <div class="page-container">
+
+            @if (TempData["Message"] != null)
+            {
+                <div class="ai-msg-banner">✅ @TempData["Message"]</div>
+            }
+
+            <section class="ai-plan-summary-card">
+                <h3>Plan Summary</h3>
+                <div class="ai-plan-summary-grid">
+                    <div>
+                        <span>Module</span>
+                        <strong>@moduleName</strong>
+                    </div>
+                    <div>
+                        <span>Study Period</span>
+                        <strong>@syllabus?.StudyPeriod</strong>
+                    </div>
+                    <div>
+                        <span>Weekly Study Hours</span>
+                        <strong>@weeklyHours hrs/week</strong>
+                    </div>
+                    <div>
+                        <span>Planning Style</span>
+                        <strong>@syllabus?.PlanningStyle</strong>
+                    </div>
+                </div>
+            </section>
+
+            <div class="ai-plan-main-grid">
+
+                <section class="ai-plan-list-panel">
+                    <div class="ai-plan-panel-header">
+                        <h3>Generated Study Plan (@totalSessions Session@(totalSessions == 1 ? "" : "s"))</h3>
+                    </div>
+                    <div class="ai-plan-list-scroll">
+                        @if (planItems.Count == 0)
+                        {
+                            <div class="ai-plan-empty-box">
+                                The AI could not generate a plan for this content. Try re-uploading with more structured material.
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var weekGroup in weekGroups)
+                            {
+                                <div style="padding:12px 16px 4px; font-weight:700; color:var(--sp-primary); font-size:13px; letter-spacing:1px; text-transform:uppercase;">
+                                    Week @weekGroup.Key
+                                </div>
+                                @foreach (var item in weekGroup)
+                                {
+                                    <div class="ai-plan-session-card">
+                                        <div>
+                                            <h4>@item.Title</h4>
+                                            <p style="color:var(--sp-text-secondary); margin:4px 0 0; font-size:13px;">@item.Description</p>
+                                            <p style="font-size:13px; margin:6px 0 0;">
+                                                <span style="color:var(--sp-primary); font-weight:600;">⏱ @item.EstimatedMinutes min</span>
+                                                @if (topics != null && item.TopicIndex >= 0 && item.TopicIndex < topics.Count)
+                                                {
+                                                    <span style="margin-left:12px; color:var(--sp-text-secondary);">📖 @topics[item.TopicIndex].TopicTitle</span>
+                                                }
+                                            </p>
+                                        </div>
+                                        <span class="ai-plan-priority-badge">Week @item.WeekNumber</span>
+                                    </div>
+                                }
+                            }
+                        }
+                    </div>
+                </section>
+
+                <aside class="ai-plan-stats-panel">
+                    <div class="ai-plan-panel-header">
+                        <h3>Plan Statistics</h3>
+                    </div>
+                    <div class="ai-plan-stats-body">
+                        <div class="ai-plan-stat-block">
+                            <span>Total Sessions</span>
+                            <strong>@totalSessions</strong>
+                        </div>
+                        <div class="ai-plan-stat-block">
+                            <span>Total Hours</span>
+                            <strong>@totalHours hrs</strong>
+                        </div>
+                        <div class="ai-plan-stat-block">
+                            <span>Topics Covered</span>
+                            <strong>@(topics?.Count ?? 0)</strong>
+                        </div>
+                        <hr style="border:none; border-top:1px solid var(--sp-border); margin:8px 0;" />
+                        <div class="ai-plan-balance-block">
+                            <span>Your Settings</span>
+                            <div class="ai-plan-balance-row">
+                                <p>Weekly Hours</p>
+                                <strong>@weeklyHours hrs/wk</strong>
+                            </div>
+                            <div class="ai-plan-progress-line">
+                                <div style="width:70%"></div>
+                            </div>
+                            <div class="ai-plan-balance-row">
+                                <p>Planning Style</p>
+                                <strong>@syllabus?.PlanningStyle</strong>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+
+            </div>
+
+            <div class="ai-plan-actions">
+                <a asp-controller="Task" asp-action="Index" asp-route-moduleId="@syllabus?.ModuleId" class="ai-plan-dark-btn">View Tasks →</a>
+                <a asp-controller="ModuleMaterial" asp-action="Index" asp-route-moduleId="@syllabus?.ModuleId" class="ai-plan-light-btn">← Back to Materials</a>
+            </div>
+
+        </div>
+    </main>
+</div>

@@ -1,0 +1,213 @@
+﻿@model StudyPlanner.Models.Syllabus
+@using StudyPlanner.Models
+
+@{
+    ViewData["Title"] = "Syllabus Input";
+    var modules = ViewBag.Modules as List<Module>;
+}
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Syllabus" asp-action="Index" class="wire-nav-item active">Syllabus</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar syllabus-topbar-title">
+            <div>
+                <h2>Syllabus Input</h2>
+                <p>Upload or paste your course syllabus to generate an AI-powered study plan</p>
+            </div>
+        </div>
+
+
+        <div class="page-container">
+            <form asp-action="Create" method="post" enctype="multipart/form-data">
+
+                <div class="syllabus-section">
+                    <div class="syllabus-form-group">
+                        <label>Select Module <span>*</span></label>
+                        <select asp-for="ModuleId" class="syllabus-input">
+                            <option value="">Select a module</option>
+                            @if (modules != null)
+                            {
+                                @foreach (var module in modules)
+                                {
+                                    <option value="@module.ModuleId">@module.ModuleName</option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="ModuleId" class="validation-message"></span>
+                    </div>
+
+                    <div class="syllabus-tabs">
+                        <button type="button" class="syllabus-tab active" id="tab-paste" onclick="switchTab('paste')">Paste Text</button>
+                        <button type="button" class="syllabus-tab" id="tab-upload" onclick="switchTab('upload')">Upload File</button>
+                    </div>
+
+                    <!-- Paste Text Panel -->
+                    <div id="panel-paste" class="syllabus-text-box">
+                        <label asp-for="RawText">Syllabus Content <span>*</span></label>
+                        <textarea asp-for="RawText" class="syllabus-input syllabus-big-textarea" placeholder="Paste your syllabus content here..."></textarea>
+                        <span asp-validation-for="RawText" class="validation-message"></span>
+
+                        <p class="syllabus-help-text">
+                            Include course objectives, topics, assignments, exam dates, and any other relevant information
+                        </p>
+                    </div>
+
+                    <!-- Upload File Panel -->
+                    <div id="panel-upload" style="display:none;">
+                        <div id="file-drop-zone" style="border:2px dashed var(--sp-primary-light);border-radius:var(--sp-radius);padding:48px 24px;text-align:center;background:var(--sp-primary-bg);cursor:pointer;transition:all 0.2s;margin-top:8px;"
+                             onclick="document.getElementById('syllabusFile').click()"
+                             ondragover="event.preventDefault();this.style.borderColor='var(--sp-primary)';this.style.background='#ede8ff'"
+                             ondragleave="this.style.borderColor='var(--sp-primary-light)';this.style.background='var(--sp-primary-bg)'"
+                             ondrop="handleDrop(event)">
+
+                            <div style="font-size:48px;margin-bottom:12px;">📄</div>
+                            <p style="font-size:16px;font-weight:600;color:var(--sp-text);margin:0 0 8px;">
+                                Drag & drop your file here, or <span style="color:var(--sp-primary);text-decoration:underline;">browse</span>
+                            </p>
+                            <p style="font-size:13px;color:var(--sp-text-secondary);margin:0;">
+                                Supports <strong>PDF</strong>, <strong>DOCX</strong>, <strong>PPTX</strong>, and <strong>TXT</strong> files (max 10MB)
+                            </p>
+                            <div id="file-name-display" style="margin-top:16px;display:none;">
+                                <span style="background:var(--sp-primary);color:#fff;padding:6px 16px;border-radius:20px;font-size:13px;font-weight:600;">
+                                    📎 <span id="selected-file-name"></span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <input type="file" id="syllabusFile" name="syllabusFile"
+                               accept=".pdf,.docx,.pptx,.txt"
+                               style="display:none;"
+                               onchange="showFileName(this)" />
+
+                        <p class="syllabus-help-text" style="margin-top:8px;">
+                            The text will be extracted from your file automatically
+                        </p>
+                    </div>
+                </div>
+
+                <div class="syllabus-section">
+                    <h3>Study Planning Parameters</h3>
+
+                    <div class="syllabus-date-grid">
+                        <div class="syllabus-form-group">
+                            <label>Study Period <span>*</span></label>
+                            <input asp-for="StudyPeriod" class="syllabus-input" placeholder="e.g. 2 weeks" />
+                            <span asp-validation-for="StudyPeriod" class="validation-message"></span>
+                        </div>
+
+                        <div class="syllabus-form-group">
+                            <label asp-for="WeeklyStudyHours">Weekly Study Hours <span>*</span></label>
+                            <input asp-for="WeeklyStudyHours" class="syllabus-input" placeholder="e.g. 10" />
+                            <span asp-validation-for="WeeklyStudyHours" class="validation-message"></span>
+                        </div>
+                    </div>
+
+                    <p class="syllabus-help-text">
+                        Enter the number of hours per week you can dedicate to studying this module
+                    </p>
+
+                    <div class="syllabus-form-group">
+                        <label asp-for="PlanningStyle">Planning Style <span>*</span></label>
+                        <select asp-for="PlanningStyle" class="syllabus-input">
+                            <option value="">Select planning style</option>
+                            <option value="Balanced">Balanced</option>
+                            <option value="Intensive">Intensive</option>
+                            <option value="Flexible">Flexible</option>
+                        </select>
+                        <span asp-validation-for="PlanningStyle" class="validation-message"></span>
+                    </div>
+
+                    <p class="syllabus-help-text">
+                        Choose how you prefer to distribute your study sessions throughout the semester
+                    </p>
+                </div>
+
+                <div class="syllabus-action-row">
+                    <button type="submit" class="generate-plan-btn">
+                        Generate AI Study<br />Plan
+                    </button>
+
+                    <p>
+                        AI will analyze your syllabus and create a personalized study schedule
+                    </p>
+                </div>
+
+                <div class="syllabus-info-box">
+                    <h4>How it works:</h4>
+                    <ul>
+                        <li>Upload or paste your course syllabus</li>
+                        <li>Set your study preferences and available time</li>
+                        <li>AI analyzes the content and creates a customized study plan</li>
+                        <li>Review and adjust the generated tasks and schedule</li>
+                    </ul>
+                </div>
+
+            </form>
+        </div>
+    </main>
+</div>
+
+<script>
+    function switchTab(mode) {
+        var pasteTab = document.getElementById('tab-paste');
+        var uploadTab = document.getElementById('tab-upload');
+        var pastePanel = document.getElementById('panel-paste');
+        var uploadPanel = document.getElementById('panel-upload');
+
+        if (mode === 'paste') {
+            pasteTab.classList.add('active');
+            uploadTab.classList.remove('active');
+            pastePanel.style.display = '';
+            uploadPanel.style.display = 'none';
+        } else {
+            uploadTab.classList.add('active');
+            pasteTab.classList.remove('active');
+            uploadPanel.style.display = '';
+            pastePanel.style.display = 'none';
+        }
+    }
+
+    function showFileName(input) {
+        var display = document.getElementById('file-name-display');
+        var nameSpan = document.getElementById('selected-file-name');
+        if (input.files && input.files.length > 0) {
+            nameSpan.textContent = input.files[0].name;
+            display.style.display = '';
+        }
+    }
+
+    function handleDrop(e) {
+        e.preventDefault();
+        var input = document.getElementById('syllabusFile');
+        input.files = e.dataTransfer.files;
+        showFileName(input);
+        e.target.closest('#file-drop-zone').style.borderColor = 'var(--sp-primary-light)';
+        e.target.closest('#file-drop-zone').style.background = 'var(--sp-primary-bg)';
+    }
+</script>

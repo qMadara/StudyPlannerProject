@@ -1,0 +1,627 @@
+@model List<StudyPlanner.Models.TaskItem>
+
+@{
+    ViewData["Title"] = "Tasks";
+    var modules = ViewBag.Modules as List<StudyPlanner.Models.Module> ?? new List<StudyPlanner.Models.Module>();
+    int? selectedModuleId = ViewBag.SelectedModuleId as int?;
+    var moduleLookup = modules.ToDictionary(m => m.ModuleId, m => m.ModuleName);
+    var selectedModuleName = selectedModuleId.HasValue && moduleLookup.ContainsKey(selectedModuleId.Value)
+        ? moduleLookup[selectedModuleId.Value]
+        : null;
+    var returnUrl = selectedModuleId.HasValue ? $"/Task/Index?moduleId={selectedModuleId.Value}" : "/Task/Index";
+}
+
+<style>
+    /* ── custom checkbox — small, on-theme ───────────────────────── */
+    .task-cb {
+        width: 15px; height: 15px;
+        accent-color: #7c3aed;
+        cursor: pointer;
+        flex-shrink: 0;
+        margin: 0;
+        border-radius: 3px;
+    }
+
+    /* card highlight when ticked — subtle purple tint */
+    .task-card-custom.is-selected {
+        border-color: #7c3aed;
+        background: #faf8ff;
+        box-shadow: 0 0 0 3px #ede9fe;
+    }
+
+    /* ── select-all toolbar ──────────────────────────────────────── */
+    .select-all-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 16px;
+        background: var(--sp-surface);
+        border: 1px solid var(--sp-border);
+        border-radius: 10px;
+        margin-bottom: 14px;
+        user-select: none;
+    }
+    .select-all-label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--sp-text-secondary);
+        cursor: pointer;
+    }
+    .select-all-label:hover { color: var(--sp-text); }
+    .toolbar-hint {
+        font-size: 12px;
+        color: var(--sp-text-secondary);
+        opacity: 0.7;
+    }
+
+    /* ── floating bulk action bar ────────────────────────────────── */
+    #bulkBar {
+        position: fixed;
+        bottom: -80px;
+        left: 260px;
+        right: 0;
+        background: #1e1b4b;
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 28px;
+        gap: 14px;
+        transition: bottom 0.22s ease;
+        z-index: 999;
+        box-shadow: 0 -4px 28px rgba(0,0,0,.35);
+    }
+    #bulkBar.show { bottom: 0; }
+
+    .bulk-info {
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .bulk-info .bulk-count-badge {
+        display: inline-block;
+        background: #7c3aed;
+        color: #fff;
+        border-radius: 20px;
+        padding: 2px 10px;
+        font-size: 13px;
+        font-weight: 800;
+        margin-right: 4px;
+    }
+
+    .bulk-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .bulk-complete-btn {
+        background: #16a34a;
+        border: none;
+        color: #fff;
+        padding: 8px 18px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: opacity 0.15s;
+    }
+    .bulk-complete-btn:hover { opacity: 0.88; }
+
+    .bulk-deselect-btn {
+        background: transparent;
+        border: 1px solid #4c4a6e;
+        color: #c7c5e8;
+        padding: 8px 16px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.15s;
+    }
+    .bulk-deselect-btn:hover { border-color: #7c3aed; color: #fff; }
+
+    .bulk-delete-btn {
+        background: #dc2626;
+        border: none;
+        color: #fff;
+        padding: 8px 18px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: opacity 0.15s;
+    }
+    .bulk-delete-btn:hover { opacity: 0.88; }
+
+    /* ── sort controls ───────────────────────────────────────────── */
+    .sort-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+    .sort-label {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--sp-text-secondary);
+        white-space: nowrap;
+    }
+    .sort-select {
+        -webkit-appearance: none;
+        appearance: none;
+        background-color: var(--sp-surface);
+        border: 1px solid var(--sp-border);
+        border-radius: 9px;
+        padding: 8px 34px 8px 13px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--sp-text);
+        cursor: pointer;
+        outline: none;
+        min-width: 200px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237c3aed' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 11px center;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .sort-select:hover { border-color: #7c3aed; }
+    .sort-select:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px #ede9fe; }
+    @@media (max-width: 640px) { .sort-wrap { width: 100%; } .sort-select { min-width: unset; width: 100%; } }
+</style>
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item active">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>
+                Tasks
+                @if (selectedModuleName != null)
+                {
+                    <span class="task-topbar-module-tag">@selectedModuleName</span>
+                }
+            </h2>
+        </div>
+
+        <div class="page-container">
+
+            @* ── flash messages ── *@
+            @if (TempData["Success"] != null)
+            {
+                <div style="background:#dcfce7;border:1px solid #86efac;color:#166534;padding:12px 20px;border-radius:8px;margin-bottom:16px;font-weight:600;">
+                    ✅ @TempData["Success"]
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:12px 20px;border-radius:8px;margin-bottom:16px;font-weight:600;">
+                    ⚠️ @TempData["Error"]
+                </div>
+            }
+
+            <div class="tasks-top-row">
+                <input type="text" class="task-search-box" placeholder="Search tasks..." id="taskSearchBox" />
+                <div class="sort-wrap">
+                    <label class="sort-label" for="sortSelect">Sort by</label>
+                    <select id="sortSelect" class="sort-select" onchange="applySort(this.value)">
+                        <option value="completed-last">Default (Active first)</option>
+                        <option value="due-asc">Due Date: Earliest First</option>
+                        <option value="due-desc">Due Date: Latest First</option>
+                        <option value="priority-high">Priority: High → Low</option>
+                        <option value="priority-low">Priority: Low → High</option>
+                        <option value="alpha-az">Name: A → Z</option>
+                        <option value="alpha-za">Name: Z → A</option>
+                        <option value="status">Status: Not Started → In Progress → Completed</option>
+                    </select>
+                </div>
+                <a asp-controller="Task" asp-action="Create" class="add-task-btn">Add Task</a>
+            </div>
+
+            @* ===== Module Filter Bar ===== *@
+            <div class="module-filter-bar" id="moduleFilterBar">
+                <div class="module-filter-label">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                    Filter by Module
+                </div>
+                <div class="module-filter-chips">
+                    <a href="/Task/Index" class="module-filter-chip @(selectedModuleId == null ? "active" : "")">All Modules</a>
+                    @foreach (var mod in modules)
+                    {
+                        <a href="/Task/Index?moduleId=@mod.ModuleId"
+                           class="module-filter-chip @(selectedModuleId == mod.ModuleId ? "active" : "")">
+                            @mod.ModuleName
+                        </a>
+                    }
+                </div>
+            </div>
+
+            @if (Model.Count == 0)
+            {
+                <div class="empty-state-box">
+                    @if (selectedModuleId.HasValue)
+                    {
+                        <p>No tasks found for <strong>@selectedModuleName</strong>.</p>
+                        <a href="/Task/Index" class="module-filter-chip" style="margin-top:10px;display:inline-block;">Show All Tasks</a>
+                    }
+                    else
+                    {
+                        <p>No tasks added yet.</p>
+                    }
+                </div>
+            }
+            else
+            {
+                @* ── select-all toolbar (only shown when list is non-empty) ── *@
+                <div class="select-all-toolbar">
+                    <label class="select-all-label">
+                        <input type="checkbox" id="selectAllCb" class="task-cb" />
+                        Select all visible
+                    </label>
+                    <span class="toolbar-hint">Select tasks to use bulk actions</span>
+                </div>
+
+                <div class="tasks-grid" id="tasksGrid">
+                    @foreach (var task in Model)
+                    {
+                        var modName = moduleLookup.ContainsKey(task.ModuleId) ? moduleLookup[task.ModuleId] : "Module " + task.ModuleId;
+
+                        // Data attributes for client-side sorting
+                        var cardStatusNorm = (task.Status ?? "Not Started") switch {
+                            "In Progress" or "Active" => "inprogress",
+                            "Completed"               => "completed",
+                            _                         => "notstarted"
+                        };
+                        var cardPriOrd = task.Priority switch {
+                            "Very High" => "0", "High" => "1", "Medium" => "2", "Low" => "3", _ => "4"
+                        };
+                        var cardDueSort = task.DueDate.ToString("yyyyMMdd");
+
+                        <div class="task-card-custom"
+                             data-title="@task.Title.ToLower()"
+                             data-module="@task.ModuleId"
+                             data-id="@task.TaskItemId"
+                             data-status="@cardStatusNorm"
+                             data-priority-order="@cardPriOrd"
+                             data-due="@cardDueSort">
+
+                            <div class="task-card-top" style="align-items:flex-start; gap:10px;">
+                                @* ── checkbox ── *@
+                                <input type="checkbox"
+                                       class="task-cb task-select-cb"
+                                       value="@task.TaskItemId"
+                                       title="Select task"
+                                       style="margin-top:3px;" />
+
+                                <h3 style="flex:1; margin:0;">@task.Title</h3>
+
+                                <span class="task-priority-badge @(task.Priority?.ToLower() == "high" || task.Priority?.ToLower() == "very high" ? "high" : task.Priority?.ToLower() == "medium" ? "medium" : "low")">
+                                    @task.Priority
+                                </span>
+                            </div>
+
+                            <p class="task-description-text">@task.Description</p>
+
+                            <hr />
+
+                            <div class="task-info-row">
+                                <span>Status:</span>
+                                @{
+                                    var sLabel  = task.Status ?? "Not Started";
+                                    var sBg     = sLabel == "Completed" ? "#dcfce7" : sLabel is "In Progress" or "Active" ? "#fef9c3" : "#f1f5f9";
+                                    var sFg     = sLabel == "Completed" ? "#166534" : sLabel is "In Progress" or "Active" ? "#854d0e" : "#475569";
+                                    var sBorder = sLabel == "Completed" ? "#86efac" : sLabel is "In Progress" or "Active" ? "#fde047" : "#cbd5e1";
+                                    var sIcon   = sLabel == "Completed" ? "✅" : sLabel is "In Progress" or "Active" ? "⏳" : "🔲";
+                                }
+                                <span style="background:@sBg;color:@sFg;border:1px solid @sBorder;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:700;">
+                                    @sIcon @sLabel
+                                </span>
+                            </div>
+
+                            <div class="task-info-row">
+                                <span>Due Date:</span>
+                                <span>@task.DueDate.ToString("dd MMM yyyy")</span>
+                            </div>
+
+                            <div class="task-info-row">
+                                <span>Module:</span>
+                                <span class="task-module-name-badge">@modName</span>
+                            </div>
+
+                            <div class="task-card-actions">
+                                <a asp-controller="Task" asp-action="Details" asp-route-id="@task.TaskItemId"
+                                   class="task-open-btn" style="text-align:center;">Open</a>
+                                <a asp-controller="Task" asp-action="Edit"   asp-route-id="@task.TaskItemId" class="task-edit-btn">Edit</a>
+                                <a asp-controller="Task" asp-action="Delete" asp-route-id="@task.TaskItemId" class="task-delete-btn">Delete</a>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </main>
+</div>
+
+@* ── hidden forms for bulk actions (never nested inside a card form) ── *@
+<form id="bulkDeleteForm" asp-controller="Task" asp-action="BulkDelete" method="post" style="display:none;">
+    @Html.AntiForgeryToken()
+</form>
+<form id="bulkCompleteForm" asp-controller="Task" asp-action="BulkMarkCompleted" method="post" style="display:none;">
+    @Html.AntiForgeryToken()
+</form>
+
+@* ── floating bulk action bar ── *@
+<div id="bulkBar">
+    <div class="bulk-info">
+        <span class="bulk-count-badge" id="bulkCount">0</span> task(s) selected
+    </div>
+    <div class="bulk-actions">
+        <button type="button" class="bulk-complete-btn" onclick="submitBulkComplete()">✓ Mark Completed</button>
+        <button type="button" class="bulk-deselect-btn" onclick="deselectAll()">✕ Clear Selection</button>
+        <button type="button" class="bulk-delete-btn"   onclick="submitBulkDelete()">🗑 Delete</button>
+    </div>
+</div>
+
+<script>
+(function () {
+    var selectAllCb = document.getElementById('selectAllCb');
+    var bulkBar     = document.getElementById('bulkBar');
+    var bulkCount   = document.getElementById('bulkCount');
+    var searchBox   = document.getElementById('taskSearchBox');
+
+    // ── helpers ──────────────────────────────────────────────────────
+    function visibleCheckboxes() {
+        return Array.from(document.querySelectorAll('.task-select-cb')).filter(function (cb) {
+            return cb.closest('.task-card-custom').style.display !== 'none';
+        });
+    }
+
+    function checkedBoxes() {
+        return visibleCheckboxes().filter(function (cb) { return cb.checked; });
+    }
+
+    function refreshBar() {
+        var n = checkedBoxes().length;
+        bulkCount.textContent = n;
+        if (n > 0) bulkBar.classList.add('show');
+        else        bulkBar.classList.remove('show');
+    }
+
+    function refreshSelectAll() {
+        if (!selectAllCb) return;
+        var vis     = visibleCheckboxes();
+        var checked = vis.filter(function (cb) { return cb.checked; });
+        selectAllCb.indeterminate = checked.length > 0 && checked.length < vis.length;
+        selectAllCb.checked       = vis.length > 0 && checked.length === vis.length;
+    }
+
+    // ── card highlight ────────────────────────────────────────────────
+    function syncCardHighlight(cb) {
+        var card = cb.closest('.task-card-custom');
+        if (card) card.classList.toggle('is-selected', cb.checked);
+    }
+
+    // ── wire up individual checkboxes ─────────────────────────────────
+    document.querySelectorAll('.task-select-cb').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            syncCardHighlight(cb);
+            refreshBar();
+            refreshSelectAll();
+        });
+    });
+
+    // ── select-all ────────────────────────────────────────────────────
+    if (selectAllCb) {
+        selectAllCb.addEventListener('change', function () {
+            visibleCheckboxes().forEach(function (cb) {
+                cb.checked = selectAllCb.checked;
+                syncCardHighlight(cb);
+            });
+            refreshBar();
+        });
+    }
+
+    // ── search: reset bar + select-all when results change ───────────
+    if (searchBox) {
+        searchBox.addEventListener('input', function () {
+            var query = this.value.toLowerCase();
+            document.querySelectorAll('.task-card-custom').forEach(function (card) {
+                var title = card.getAttribute('data-title') || '';
+                var hidden = !title.includes(query);
+                card.style.display = hidden ? 'none' : '';
+                // uncheck hidden cards so they aren't included in bulk actions
+                if (hidden) {
+                    var cb = card.querySelector('.task-select-cb');
+                    if (cb) { cb.checked = false; syncCardHighlight(cb); }
+                }
+            });
+            refreshBar();
+            refreshSelectAll();
+        });
+    }
+
+    // ── deselect all ─────────────────────────────────────────────────
+    window.deselectAll = function () {
+        document.querySelectorAll('.task-select-cb').forEach(function (cb) {
+            cb.checked = false;
+            syncCardHighlight(cb);
+        });
+        if (selectAllCb) { selectAllCb.checked = false; selectAllCb.indeterminate = false; }
+        refreshBar();
+    };
+
+    // ── submit bulk complete ──────────────────────────────────────────
+    window.submitBulkComplete = function () {
+        var checked = checkedBoxes();
+        if (checked.length === 0) return;
+        if (!confirm('Mark ' + checked.length + ' selected task(s) as Completed?')) return;
+
+        var form = document.getElementById('bulkCompleteForm');
+        form.querySelectorAll('input[name="taskIds"]').forEach(function (i) { i.remove(); });
+        checked.forEach(function (cb) {
+            var inp = document.createElement('input');
+            inp.type  = 'hidden';
+            inp.name  = 'taskIds';
+            inp.value = cb.value;
+            form.appendChild(inp);
+        });
+        form.submit();
+    };
+
+    // ── submit bulk delete ────────────────────────────────────────────
+    window.submitBulkDelete = function () {
+        var checked = checkedBoxes();
+        if (checked.length === 0) return;
+        if (!confirm('Permanently delete ' + checked.length + ' selected task(s)? This cannot be undone.')) return;
+
+        var form = document.getElementById('bulkDeleteForm');
+        // Remove any previously injected inputs
+        form.querySelectorAll('input[name="taskIds"]').forEach(function (i) { i.remove(); });
+        // Add one hidden input per selected ID
+        checked.forEach(function (cb) {
+            var inp = document.createElement('input');
+            inp.type  = 'hidden';
+            inp.name  = 'taskIds';
+            inp.value = cb.value;
+            form.appendChild(inp);
+        });
+        form.submit();
+    };
+}());
+</script>
+
+<script>
+(function () {
+    // ── helpers ─────────────────────────────────────────────────────────────
+
+    function cardStatus(card)       { return card.getAttribute('data-status') || 'notstarted'; }
+    function cardPriority(card)     { return parseInt(card.getAttribute('data-priority-order') || '4', 10); }
+    function cardDue(card)          { return card.getAttribute('data-due') || '99991231'; }
+    function cardTitle(card)        { return card.getAttribute('data-title') || ''; }
+    function isCompleted(card)      { return cardStatus(card) === 'completed'; }
+
+    function defaultStatusRank(card) {
+        var s = cardStatus(card);
+        return s === 'inprogress' ? 0 : s === 'notstarted' ? 1 : 2;
+    }
+
+    function flowStatusRank(card) {
+        var s = cardStatus(card);
+        return s === 'notstarted' ? 0 : s === 'inprogress' ? 1 : 2;
+    }
+
+    // ── main sort function ───────────────────────────────────────────────────
+
+    window.applySort = function (mode) {
+        // Persist choice so it survives search filter changes
+        try { localStorage.setItem('taskSortMode', mode); } catch(e) {}
+
+        var grid = document.getElementById('tasksGrid');
+        if (!grid) return;
+
+        var cards = Array.from(grid.querySelectorAll('.task-card-custom'));
+
+        cards.sort(function (a, b) {
+            // All modes except explicit 'status' keep completed cards at the bottom
+            if (mode !== 'status') {
+                var ac = isCompleted(a) ? 1 : 0;
+                var bc = isCompleted(b) ? 1 : 0;
+                if (ac !== bc) return ac - bc;
+            }
+
+            var pa, pb, da, db, sa, sb;
+
+            switch (mode) {
+                case 'alpha-az':
+                    return cardTitle(a).localeCompare(cardTitle(b));
+
+                case 'alpha-za':
+                    return cardTitle(b).localeCompare(cardTitle(a));
+
+                case 'priority-high':
+                    pa = cardPriority(a); pb = cardPriority(b);
+                    if (pa !== pb) return pa - pb;
+                    return cardDue(a).localeCompare(cardDue(b));
+
+                case 'priority-low':
+                    pa = cardPriority(a); pb = cardPriority(b);
+                    if (pa !== pb) return pb - pa;
+                    return cardDue(a).localeCompare(cardDue(b));
+
+                case 'due-asc':
+                    return cardDue(a).localeCompare(cardDue(b));
+
+                case 'due-desc':
+                    return cardDue(b).localeCompare(cardDue(a));
+
+                case 'status':
+                    sa = flowStatusRank(a); sb = flowStatusRank(b);
+                    if (sa !== sb) return sa - sb;
+                    return cardDue(a).localeCompare(cardDue(b));
+
+                default: // 'completed-last' — In Progress → Not Started → Completed, then due date
+                    sa = defaultStatusRank(a); sb = defaultStatusRank(b);
+                    if (sa !== sb) return sa - sb;
+                    return cardDue(a).localeCompare(cardDue(b));
+            }
+        });
+
+        // Re-append in sorted order (display:none cards stay hidden)
+        cards.forEach(function (card) { grid.appendChild(card); });
+
+        // Keep the select in sync (handles programmatic calls)
+        var sel = document.getElementById('sortSelect');
+        if (sel && sel.value !== mode) sel.value = mode;
+    };
+
+    // ── restore saved sort on page load ─────────────────────────────────────
+
+    (function init() {
+        var saved = 'completed-last';
+        try { saved = localStorage.getItem('taskSortMode') || 'completed-last'; } catch(e) {}
+
+        var sel = document.getElementById('sortSelect');
+        if (sel) sel.value = saved;
+
+        // Server already delivers the default sort; only re-sort if different
+        if (saved !== 'completed-last') {
+            applySort(saved);
+        }
+    }());
+
+    // ── re-apply sort after search filters cards ─────────────────────────────
+    // Hook into the existing searchBox input event (runs after the search IIFE)
+    var searchBox = document.getElementById('taskSearchBox');
+    if (searchBox) {
+        searchBox.addEventListener('input', function () {
+            var sel = document.getElementById('sortSelect');
+            if (sel && sel.value !== 'completed-last') {
+                // Tiny delay so the search filter runs first, then we re-sort
+                setTimeout(function () { applySort(sel.value); }, 0);
+            }
+        });
+    }
+}());
+</script>

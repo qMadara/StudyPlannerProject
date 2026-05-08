@@ -1,0 +1,133 @@
+﻿@model StudyPlanner.Models.TaskItem
+@using StudyPlanner.Models
+
+@{
+    ViewData["Title"] = "Add Task";
+    var modules = ViewBag.Modules as List<Module>;
+}
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item active">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Add Task</h2>
+        </div>
+
+        <div class="page-container">
+            <div class="task-form-wire-card">
+
+                <form asp-action="Create" method="post">
+
+                    <div class="task-form-group">
+                        <label asp-for="Title">Task Title <span>*</span></label>
+                        <input asp-for="Title" class="task-form-input" placeholder="Enter task title" />
+                        <span asp-validation-for="Title" class="validation-message"></span>
+                    </div>
+
+                    <div class="task-form-group">
+                        <label>Module <span>*</span></label>
+                        <select asp-for="ModuleId" class="task-form-input">
+                            <option value="">Select a module</option>
+
+                            @if (modules != null)
+                            {
+                                @foreach (var module in modules)
+                                {
+                                    <option value="@module.ModuleId">@module.ModuleName</option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="ModuleId" class="validation-message"></span>
+                    </div>
+
+                    <div class="task-form-group">
+                        <label asp-for="Description">Description</label>
+                        <textarea asp-for="Description" class="task-form-input task-form-textarea" placeholder="Enter task description"></textarea>
+                        <span asp-validation-for="Description" class="validation-message"></span>
+                    </div>
+
+                    <div class="task-form-group">
+                        <label asp-for="DueDate">Due Date <span>*</span></label>
+                        <input asp-for="DueDate" type="date" class="task-form-input" />
+                        <span asp-validation-for="DueDate" class="validation-message"></span>
+                    </div>
+
+                    <div class="task-form-group">
+                        <label asp-for="Priority">Priority <span>*</span></label>
+                        <select asp-for="Priority" class="task-form-input">
+                            <option value="">Select priority</option>
+                            <option value="Low">Low</option>
+                            <option value="Medium">Medium</option>
+                            <option value="High">High</option>
+                            <option value="Very High">Very High</option>
+                        </select>
+                        <span asp-validation-for="Priority" class="validation-message"></span>
+                    </div>
+
+                    <div class="task-form-group">
+                        <label asp-for="Status">Status <span>*</span></label>
+                        <select asp-for="Status" class="task-form-input">
+                            <option value="">Select status</option>
+                            <option value="Not Started">Not Started</option>
+                            <option value="Active">Active</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                        <span asp-validation-for="Status" class="validation-message"></span>
+                    </div>
+
+                    <div class="task-form-group">
+                        <label>Reminder</label>
+
+                        <div class="task-reminder-row">
+                            <input type="checkbox" id="EnableReminder" name="EnableReminder" />
+                            <label for="EnableReminder">Enable reminder for this task</label>
+                        </div>
+
+                        <select name="ReminderTime" class="task-form-input">
+                            <option value="">Select reminder time</option>
+                            <option value="1 day before">1 day before</option>
+                            <option value="2 days before">2 days before</option>
+                            <option value="1 week before">1 week before</option>
+                        </select>
+                    </div>
+
+                    <div class="task-form-buttons">
+                        <button type="submit" class="save-task-btn">Save Task</button>
+                        <a asp-controller="Task" asp-action="Index" class="cancel-task-btn">Cancel</a>
+                    </div>
+
+                </form>
+
+            </div>
+
+            <p class="task-required-note">* Required fields</p>
+        </div>
+    </main>
+</div>

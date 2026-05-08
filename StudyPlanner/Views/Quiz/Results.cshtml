@@ -1,0 +1,116 @@
+@{
+    ViewData["Title"] = "Quiz Results";
+    var topic = ViewBag.Topic as StudyPlanner.Models.SyllabusTopic;
+    var attempt = ViewBag.Attempt as StudyPlanner.Models.QuizAttempt;
+    var results = ViewBag.Results as List<StudyPlanner.Controllers.QuizResultItem>;
+}
+
+<style>
+    header, footer { display: none; }
+    body { margin-bottom: 0; }
+</style>
+
+<div class="ai-plan-wire-page">
+    <header class="ai-plan-wire-navbar">
+        <div class="ai-plan-wire-brand">StudyPlanner</div>
+        <nav class="ai-plan-wire-nav">
+            <a asp-controller="Home" asp-action="Index">Dashboard</a>
+            <a asp-controller="Task" asp-action="Index">Tasks</a>
+            <a asp-controller="Progress" asp-action="Index">Progress</a>
+        </nav>
+    </header>
+
+    <main class="ai-plan-wire-content">
+
+        @if (attempt != null)
+        {
+            <div style="text-align:center;margin-bottom:32px;">
+                <div style="display:inline-flex;align-items:center;justify-content:center;width:120px;height:120px;border-radius:50%;background:@(attempt.Passed ? "linear-gradient(135deg, #10b981, #059669)" : "linear-gradient(135deg, #ef4444, #dc2626)");margin-bottom:16px;">
+                    <span style="font-size:36px;font-weight:800;color:#fff;">@attempt.ScorePercentage.ToString("0")%</span>
+                </div>
+
+                <h1 style="margin:0 0 8px;">
+                    @(attempt.Passed ? "🎉 Quiz Passed!" : "📚 Keep Studying!")
+                </h1>
+                <p style="color:var(--sp-text-secondary);font-size:18px;margin:0;">
+                    You answered <strong>@attempt.CorrectAnswers</strong> out of <strong>@attempt.TotalQuestions</strong> questions correctly
+                </p>
+
+                @if (attempt.Passed)
+                {
+                    <div style="background:linear-gradient(135deg, #ecfdf5, #d1fae5);border:1px solid #6ee7b7;border-radius:var(--sp-radius);padding:16px 24px;margin-top:20px;display:inline-block;">
+                        <strong style="color:#059669;">✅ Topic "@topic?.TopicTitle" is now marked as completed!</strong>
+                    </div>
+                }
+                else
+                {
+                    <div style="background:linear-gradient(135deg, #fef2f2, #fee2e2);border:1px solid #fca5a5;border-radius:var(--sp-radius);padding:16px 24px;margin-top:20px;display:inline-block;">
+                        <strong style="color:#dc2626;">You need 70% to pass. Review the topic and try again.</strong>
+                    </div>
+                }
+            </div>
+        }
+
+        <h2 style="margin-bottom:16px;">Answer Breakdown</h2>
+
+        @if (results != null)
+        {
+            @for (int i = 0; i < results.Count; i++)
+            {
+                var r = results[i];
+                var borderColor = r.IsCorrect ? "#10b981" : "#ef4444";
+                var bgColor = r.IsCorrect ? "#f0fdf4" : "#fef2f2";
+
+                <div style="background:@bgColor;border:2px solid @borderColor;border-radius:var(--sp-radius);padding:20px;margin-bottom:12px;">
+                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+                        <span style="font-size:20px;">@(r.IsCorrect ? "✅" : "❌")</span>
+                        <strong style="font-size:15px;">Q@(i + 1): @r.Question.QuestionText</strong>
+                    </div>
+
+                    <div style="margin-left:36px;display:flex;flex-direction:column;gap:6px;">
+                        @{
+                            var opts = new[] {
+                                ("A", r.Question.OptionA),
+                                ("B", r.Question.OptionB),
+                                ("C", r.Question.OptionC),
+                                ("D", r.Question.OptionD)
+                            };
+                        }
+                        @foreach (var (letter, text) in opts)
+                        {
+                            var isCorrectOption = letter == r.Question.CorrectAnswer;
+                            var isUserChoice = letter == r.UserAnswer;
+                            var optBg = isCorrectOption ? "#d1fae5" : isUserChoice && !r.IsCorrect ? "#fee2e2" : "#fff";
+                            var optBorder = isCorrectOption ? "#10b981" : isUserChoice && !r.IsCorrect ? "#ef4444" : "#e5e7eb";
+
+                            <div style="padding:8px 14px;border-radius:8px;border:1px solid @optBorder;background:@optBg;display:flex;align-items:center;gap:8px;">
+                                <span style="font-weight:700;color:var(--sp-primary);min-width:20px;">@letter.</span>
+                                <span>@text</span>
+                                @if (isCorrectOption)
+                                {
+                                    <span style="margin-left:auto;font-size:12px;font-weight:600;color:#059669;">✓ Correct</span>
+                                }
+                                else if (isUserChoice && !r.IsCorrect)
+                                {
+                                    <span style="margin-left:auto;font-size:12px;font-weight:600;color:#dc2626;">✗ Your answer</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        }
+
+        <div style="display:flex;gap:12px;margin-top:24px;margin-bottom:40px;">
+            @if (attempt != null && !attempt.Passed)
+            {
+                <form asp-controller="Quiz" asp-action="Regenerate" method="post" style="display:inline;">
+                    <input type="hidden" name="topicId" value="@topic?.SyllabusTopicId" />
+                    <button type="submit" class="ai-plan-dark-btn" style="cursor:pointer;border:none;">🔄 Retake Quiz (New Questions)</button>
+                </form>
+            }
+            <a asp-controller="Task" asp-action="Index" class="ai-plan-light-btn">← Back to Tasks</a>
+            <a asp-controller="Progress" asp-action="Index" class="ai-plan-light-btn">📊 View Progress</a>
+        </div>
+    </main>
+</div>

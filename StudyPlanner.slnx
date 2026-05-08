@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="StudyPlanner.Tests/StudyPlanner.Tests.csproj" />
+  <Project Path="StudyPlanner/StudyPlanner.csproj" />
+</Solution>

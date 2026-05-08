@@ -1,0 +1,87 @@
+﻿@model StudyPlanner.Models.Module
+
+@{
+    ViewData["Title"] = "Delete Module";
+    int taskCount = ViewBag.TaskCount ?? 0;
+}
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item active">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">Student Name</div>
+                <div class="wire-profile-link">student@email.com</div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Delete Module</h2>
+        </div>
+
+        <div class="page-container">
+            <div class="module-form-wire-card module-delete-card">
+
+                <div class="module-delete-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="15" y1="9" x2="9" y2="15"/>
+                        <line x1="9" y1="9" x2="15" y2="15"/>
+                    </svg>
+                </div>
+
+                <h3 class="module-delete-title">Are you sure you want to delete this module?</h3>
+
+                <div class="module-delete-details">
+                    <div class="module-delete-info-row">
+                        <span>Module Name:</span>
+                        <strong>@Model.ModuleName</strong>
+                    </div>
+                    <div class="module-delete-info-row">
+                        <span>Module Code:</span>
+                        <strong>@Model.ModuleCode</strong>
+                    </div>
+                    @if (taskCount > 0)
+                    {
+                        <div class="module-delete-warning">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                                <line x1="12" y1="9" x2="12" y2="13"/>
+                                <line x1="12" y1="17" x2="12.01" y2="17"/>
+                            </svg>
+                            This module has <strong>@taskCount task(s)</strong> associated with it.
+                        </div>
+                    }
+                </div>
+
+                <div class="module-form-buttons">
+                    <form asp-action="DeleteConfirmed" method="post">
+                        <input type="hidden" name="id" value="@Model.ModuleId" />
+                        <button type="submit" class="module-delete-confirm-btn">Yes, Delete Module</button>
+                    </form>
+                    <a asp-controller="Module" asp-action="Index" class="cancel-module-btn">Cancel</a>
+                </div>
+
+            </div>
+        </div>
+    </main>
+</div>

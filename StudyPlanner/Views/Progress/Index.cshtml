@@ -1,0 +1,275 @@
+@model StudyPlanner.Models.ViewModels.ProgressViewModel
+
+@{
+    ViewData["Title"] = "Progress";
+    var progressWidth = Model.ProgressPercentage.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+    var topicsPassed = Model.TopicProgressList.Count(t => t.IsCompleted);
+    var totalTopics = Model.TopicProgressList.Count;
+    var topicPercent = totalTopics > 0 ? (double)topicsPassed / totalTopics * 100 : 0;
+}
+
+<style>
+    header, footer { display: none; }
+    body { margin-bottom: 0; }
+
+    .prog-circle-wrap {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        padding: 20px;
+        flex-wrap: wrap;
+    }
+    .prog-circle {
+        width: 130px;
+        height: 130px;
+        border-radius: 50%;
+        background: conic-gradient(var(--sp-primary) calc(var(--pct) * 1%), var(--sp-border) 0);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        position: relative;
+    }
+    .prog-circle::before {
+        content: '';
+        position: absolute;
+        width: 90px;
+        height: 90px;
+        border-radius: 50%;
+        background: var(--sp-surface);
+    }
+    .prog-circle-inner {
+        position: relative;
+        z-index: 1;
+        text-align: center;
+    }
+    .prog-circle-pct { font-size: 22px; font-weight: 800; color: var(--sp-text-primary); }
+    .prog-circle-lbl { font-size: 11px; color: var(--sp-text-secondary); }
+    .prog-legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--sp-text-primary); }
+    .prog-legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    .prog-bar-row { margin-bottom: 14px; }
+    .prog-bar-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--sp-text-primary); margin-bottom: 5px; }
+    .prog-bar-track { height: 8px; background: var(--sp-border); border-radius: 99px; overflow: hidden; }
+    .prog-bar-fill { height: 100%; background: var(--sp-primary); border-radius: 99px; transition: width 0.6s ease; }
+
+    .prog-task-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--sp-border);
+    }
+    .prog-task-item:last-child { border-bottom: none; }
+    .prog-check { width: 26px; height: 26px; border-radius: 50%; background: var(--sp-primary); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; flex-shrink: 0; }
+    .prog-task-title { font-weight: 600; font-size: 13px; color: var(--sp-text-primary); }
+    .prog-task-meta { font-size: 12px; color: var(--sp-text-secondary); margin-top: 2px; }
+</style>
+
+<div class="wire-dashboard">
+
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item active">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Progress</h2>
+            <a asp-controller="Task" asp-action="Index" class="add-module-btn">View Tasks</a>
+        </div>
+
+        <div class="page-container">
+
+            <!-- Summary cards -->
+            <section class="wire-summary-cards">
+                <div class="wire-summary-card">
+                    <span class="wire-card-label">COMPLETED</span>
+                    <h2>@Model.CompletedTasks</h2>
+                    <p>Tasks done</p>
+                </div>
+                <div class="wire-summary-card">
+                    <span class="wire-card-label">PENDING</span>
+                    <h2>@Model.PendingTasks</h2>
+                    <p>Still to do</p>
+                </div>
+                <div class="wire-summary-card">
+                    <span class="wire-card-label">TOTAL</span>
+                    <h2>@Model.TotalTasks</h2>
+                    <p>All tasks</p>
+                </div>
+                <div class="wire-summary-card">
+                    <span class="wire-card-label">COMPLETION</span>
+                    <h2>@Model.ProgressPercentage.ToString("0")%</h2>
+                    <p>Overall rate</p>
+                </div>
+            </section>
+
+            <!-- Middle grid: circle + module bars -->
+            <section class="wire-middle-grid" style="margin-top:24px;">
+
+                <div class="wire-panel">
+                    <div class="wire-panel-header"><h3>Overall Progress</h3></div>
+                    <div class="prog-circle-wrap">
+                        <div class="prog-circle" style="--pct:@progressWidth;">
+                            <div class="prog-circle-inner">
+                                <div class="prog-circle-pct">@Model.ProgressPercentage.ToString("0")%</div>
+                                <div class="prog-circle-lbl">Complete</div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="prog-legend-item">
+                                <div class="prog-legend-dot" style="background:var(--sp-primary);"></div>
+                                Completed — <strong style="margin-left:4px;">@Model.CompletedTasks tasks</strong>
+                            </div>
+                            <div class="prog-legend-item">
+                                <div class="prog-legend-dot" style="background:var(--sp-border);"></div>
+                                Pending — <strong style="margin-left:4px;">@Model.PendingTasks tasks</strong>
+                            </div>
+                            @if (totalTopics > 0)
+                            {
+                                <div class="prog-legend-item" style="margin-top:12px;">
+                                    <div class="prog-legend-dot" style="background:#10b981;"></div>
+                                    Topics passed — <strong style="margin-left:4px;">@topicsPassed / @totalTopics</strong>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wire-panel">
+                    <div class="wire-panel-header"><h3>Progress by Module</h3></div>
+                    <div style="padding:16px 20px;">
+                        @if (!Model.ModuleProgressList.Any())
+                        {
+                            <div style="text-align:center;padding:30px 0;color:var(--sp-text-secondary);font-size:13px;">
+                                No module data yet. Add modules and tasks to see progress here.
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var m in Model.ModuleProgressList)
+                            {
+                                <div class="prog-bar-row">
+                                    <div class="prog-bar-label">
+                                        <span>@m.ModuleName</span>
+                                        <span style="color:var(--sp-text-secondary);">@m.CompletedTasks / @m.TotalTasks</span>
+                                    </div>
+                                    <div class="prog-bar-track">
+                                        <div class="prog-bar-fill" style="width:@m.Percentage.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Recent completed tasks -->
+            <section class="wire-panel" style="margin-top:20px;">
+                <div class="wire-panel-header">
+                    <h3>Recently Completed</h3>
+                    <a asp-controller="Task" asp-action="Index">All Tasks →</a>
+                </div>
+                @if (!Model.RecentCompletedTasks.Any())
+                {
+                    <div style="padding:32px;text-align:center;color:var(--sp-text-secondary);font-size:13px;">
+                        No completed tasks yet. Mark tasks as done to track your progress.
+                    </div>
+                }
+                else
+                {
+                    @foreach (var task in Model.RecentCompletedTasks)
+                    {
+                        <div class="prog-task-item">
+                            <div class="prog-check">✓</div>
+                            <div style="flex:1;min-width:0;">
+                                <div class="prog-task-title">@task.Title</div>
+                                <div class="prog-task-meta">@task.ModuleName · Due @task.DueDate</div>
+                            </div>
+                            <span style="font-size:11px;font-weight:600;background:#dcfce7;color:#16a34a;padding:3px 10px;border-radius:20px;">Done</span>
+                        </div>
+                    }
+                }
+            </section>
+
+            <!-- Topic quiz progress -->
+            @if (Model.TopicProgressList.Any())
+            {
+                <section class="wire-panel" style="margin-top:20px;">
+                    <div class="wire-panel-header">
+                        <h3>Topic Quiz Progress</h3>
+                        <span style="font-size:13px;font-weight:700;color:var(--sp-primary);">@topicsPassed / @totalTopics passed (@topicPercent.ToString("0")%)</span>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                            <thead>
+                                <tr style="border-bottom:2px solid var(--sp-border);">
+                                    <th style="padding:12px 16px;font-weight:700;color:var(--sp-text-primary);text-align:left;">Topic</th>
+                                    <th style="padding:12px 16px;font-weight:700;color:var(--sp-text-primary);text-align:left;">Module</th>
+                                    <th style="padding:12px 16px;font-weight:700;color:var(--sp-text-primary);text-align:center;">Best Score</th>
+                                    <th style="padding:12px 16px;font-weight:700;color:var(--sp-text-primary);text-align:center;">Attempts</th>
+                                    <th style="padding:12px 16px;font-weight:700;color:var(--sp-text-primary);text-align:center;">Status</th>
+                                    <th style="padding:12px 16px;font-weight:700;color:var(--sp-text-primary);text-align:center;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var topic in Model.TopicProgressList)
+                                {
+                                    <tr style="border-bottom:1px solid var(--sp-border);@(topic.IsCompleted ? "background:rgba(16,185,129,0.04);" : "")">
+                                        <td style="padding:12px 16px;font-weight:600;color:var(--sp-text-primary);">@topic.TopicTitle</td>
+                                        <td style="padding:12px 16px;color:var(--sp-text-secondary);">@topic.ModuleName</td>
+                                        <td style="padding:12px 16px;text-align:center;">
+                                            @if (topic.BestScore >= 0)
+                                            {
+                                                <span style="font-weight:700;color:@(topic.Passed ? "#16a34a" : "#dc2626");">@topic.BestScore.ToString("0")%</span>
+                                            }
+                                            else { <span style="color:var(--sp-text-secondary);">—</span> }
+                                        </td>
+                                        <td style="padding:12px 16px;text-align:center;color:var(--sp-text-secondary);">@topic.AttemptCount</td>
+                                        <td style="padding:12px 16px;text-align:center;">
+                                            @if (topic.IsCompleted)
+                                            { <span style="background:#dcfce7;color:#16a34a;padding:3px 12px;border-radius:20px;font-size:12px;font-weight:700;">✓ Passed</span> }
+                                            else if (topic.AttemptCount > 0)
+                                            { <span style="background:#fee2e2;color:#dc2626;padding:3px 12px;border-radius:20px;font-size:12px;font-weight:700;">✗ Failed</span> }
+                                            else
+                                            { <span style="background:var(--sp-border);color:var(--sp-text-secondary);padding:3px 12px;border-radius:20px;font-size:12px;font-weight:700;">New</span> }
+                                        </td>
+                                        <td style="padding:12px 16px;text-align:center;">
+                                            <a asp-controller="Quiz" asp-action="Start" asp-route-topicId="@topic.TopicId"
+                                               style="background:var(--sp-primary);color:#fff;padding:5px 14px;border-radius:8px;text-decoration:none;font-size:12px;font-weight:600;">
+                                                @(topic.AttemptCount > 0 ? "Retake" : "Take Quiz")
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            }
+
+        </div>
+    </main>
+</div>

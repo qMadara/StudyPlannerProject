@@ -1,0 +1,71 @@
+﻿@model StudyPlanner.Models.Module
+
+@{
+    ViewData["Title"] = "Edit Module";
+}
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item active">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">Student Name</div>
+                <div class="wire-profile-link">student@email.com</div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Edit Module</h2>
+        </div>
+
+        <div class="page-container">
+            <div class="module-form-wire-card">
+
+                <form asp-action="Edit" method="post">
+                    <input type="hidden" asp-for="ModuleId" />
+                    <input type="hidden" asp-for="UserId" />
+
+                    <div class="module-form-group">
+                        <label asp-for="ModuleName">Module Name <span>*</span></label>
+                        <input asp-for="ModuleName" class="module-form-input" placeholder="Enter module name" />
+                        <span asp-validation-for="ModuleName" class="validation-message"></span>
+                    </div>
+
+                    <div class="module-form-group">
+                        <label asp-for="ModuleCode">Module Code <span>*</span></label>
+                        <input asp-for="ModuleCode" class="module-form-input" placeholder="Enter module code" />
+                        <span asp-validation-for="ModuleCode" class="validation-message"></span>
+                    </div>
+
+                    <div class="module-form-buttons">
+                        <button type="submit" class="save-module-btn">Update Module</button>
+                        <a asp-controller="Module" asp-action="Index" class="cancel-module-btn">Cancel</a>
+                    </div>
+
+                </form>
+
+            </div>
+
+            <p class="module-required-note">* Required fields</p>
+        </div>
+    </main>
+</div>

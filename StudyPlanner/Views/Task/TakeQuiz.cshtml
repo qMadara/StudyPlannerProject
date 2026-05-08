@@ -1,0 +1,224 @@
+@model List<StudyPlanner.Models.TaskQuizQuestion>
+
+@{
+    ViewData["Title"] = "Quick Quiz";
+    var task       = ViewBag.Task       as StudyPlanner.Models.TaskItem;
+    var moduleName = ViewBag.ModuleName as string ?? "";
+}
+
+<style>
+    header, footer { display: none; }
+
+    .quiz-card {
+        background: var(--sp-surface);
+        border: 1px solid var(--sp-border);
+        border-radius: 14px;
+        padding: 22px 26px;
+        margin-bottom: 18px;
+    }
+    .quiz-q-num {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--sp-primary);
+        margin-bottom: 8px;
+    }
+    .quiz-q-text {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--sp-text);
+        margin: 0 0 16px;
+        line-height: 1.5;
+    }
+    .quiz-options { display: flex; flex-direction: column; gap: 10px; }
+    .quiz-option {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        border: 2px solid var(--sp-border);
+        border-radius: 10px;
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--sp-text);
+        user-select: none;
+    }
+    .quiz-option:has(input:checked) {
+        border-color: var(--sp-primary);
+        background: var(--sp-primary-soft, #ede9fe);
+        color: var(--sp-primary);
+        font-weight: 700;
+    }
+    .quiz-option input[type="radio"] {
+        accent-color: var(--sp-primary);
+        width: 16px; height: 16px;
+        flex-shrink: 0;
+        cursor: pointer;
+    }
+    .quiz-option-letter {
+        font-size: 12px;
+        font-weight: 800;
+        width: 22px; height: 22px;
+        border-radius: 50%;
+        background: var(--sp-bg);
+        border: 1px solid var(--sp-border);
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+    }
+    .quiz-submit-btn {
+        background: var(--sp-primary);
+        color: #fff;
+        border: none;
+        padding: 13px 32px;
+        border-radius: 10px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: opacity 0.15s;
+    }
+    .quiz-submit-btn:hover { opacity: 0.88; }
+    .quiz-progress-bar {
+        height: 6px;
+        background: var(--sp-border);
+        border-radius: 3px;
+        margin-bottom: 24px;
+        overflow: hidden;
+    }
+    .quiz-progress-fill {
+        height: 100%;
+        background: var(--sp-primary);
+        border-radius: 3px;
+        transition: width 0.3s ease;
+    }
+</style>
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home"           asp-action="Index"        class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module"         asp-action="Index"        class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task"           asp-action="Index"        class="wire-nav-item active">Tasks</a>
+            <a asp-controller="StudySchedule"  asp-action="Index"        class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress"       asp-action="Index"        class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder"       asp-action="Index"        class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar"       asp-action="Index"        class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings"       asp-action="Index"        class="wire-nav-item">Settings</a>
+        </nav>
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>
+                Quick Quiz
+                @if (!string.IsNullOrEmpty(moduleName))
+                {
+                    <span class="task-topbar-module-tag">@moduleName</span>
+                }
+            </h2>
+        </div>
+
+        <div class="page-container" style="max-width:720px;">
+
+            @if (task != null)
+            {
+                <div style="background:var(--sp-surface); border:1px solid var(--sp-border); border-radius:12px; padding:16px 20px; margin-bottom:20px;">
+                    <div style="font-size:12px; color:var(--sp-text-secondary); font-weight:600; margin-bottom:2px;">Task</div>
+                    <div style="font-size:16px; font-weight:800; color:var(--sp-text);">@task.Title</div>
+                </div>
+            }
+
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                <span style="font-size:13px; font-weight:600; color:var(--sp-text-secondary);">@Model.Count questions</span>
+                <span style="font-size:13px; font-weight:600; color:var(--sp-text-secondary);" id="answeredCount">0 answered</span>
+            </div>
+            <div class="quiz-progress-bar">
+                <div class="quiz-progress-fill" id="progressFill" style="width:0%;"></div>
+            </div>
+
+            <form asp-controller="Task"
+                  asp-action="SubmitQuiz"
+                  asp-route-id="@(task?.TaskItemId ?? 0)"
+                  method="post"
+                  id="quizForm">
+                @Html.AntiForgeryToken()
+
+                @for (int i = 0; i < Model.Count; i++)
+                {
+                    var q = Model[i];
+                    <div class="quiz-card">
+                        <div class="quiz-q-num">Question @(i + 1) of @Model.Count</div>
+                        <div class="quiz-q-text">@q.QuestionText</div>
+                        <div class="quiz-options">
+                            <label class="quiz-option">
+                                <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="A" onchange="updateProgress()" />
+                                <span class="quiz-option-letter">A</span>
+                                @q.OptionA
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="B" onchange="updateProgress()" />
+                                <span class="quiz-option-letter">B</span>
+                                @q.OptionB
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="C" onchange="updateProgress()" />
+                                <span class="quiz-option-letter">C</span>
+                                @q.OptionC
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="D" onchange="updateProgress()" />
+                                <span class="quiz-option-letter">D</span>
+                                @q.OptionD
+                            </label>
+                        </div>
+                    </div>
+                }
+
+                <div style="display:flex; align-items:center; gap:14px; padding-top:4px; flex-wrap:wrap;">
+                    <button type="submit" class="quiz-submit-btn">✓ Submit Quiz</button>
+                    @if (task != null)
+                    {
+                        <a asp-controller="Task" asp-action="Details" asp-route-id="@task.TaskItemId"
+                           style="font-size:14px; font-weight:600; color:var(--sp-text-secondary); text-decoration:none;">
+                            Cancel
+                        </a>
+                    }
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+
+<script>
+(function () {
+    var total = @Model.Count;
+
+    window.updateProgress = function () {
+        var names   = new Set();
+        var checked = 0;
+        document.querySelectorAll('#quizForm input[type="radio"]').forEach(function (r) {
+            names.add(r.name);
+        });
+        names.forEach(function (name) {
+            if (document.querySelector('input[name="' + name + '"]:checked')) checked++;
+        });
+        var pct = total > 0 ? Math.round(checked / total * 100) : 0;
+        document.getElementById('progressFill').style.width = pct + '%';
+        document.getElementById('answeredCount').textContent = checked + ' answered';
+    };
+}());
+</script>

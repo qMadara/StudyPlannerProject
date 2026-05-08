@@ -1,0 +1,237 @@
+@model List<StudyPlanner.Models.ModuleMaterial>
+@{
+    ViewData["Title"] = "Module Materials";
+    var module            = ViewBag.Module as StudyPlanner.Models.Module;
+    bool libreOfficeAvail = ViewBag.LibreOfficeAvailable is bool b && b;
+}
+
+<style>
+    /* ── loading overlay ── */
+    .gen-overlay {
+        display: none;
+        position: fixed; inset: 0; z-index: 9999;
+        background: rgba(15,15,25,0.72);
+        backdrop-filter: blur(3px);
+        align-items: center; justify-content: center;
+        flex-direction: column; gap: 18px;
+    }
+    .gen-overlay.active { display: flex; }
+    .gen-spinner {
+        width: 52px; height: 52px;
+        border: 5px solid rgba(255,255,255,0.15);
+        border-top-color: #7c3aed;
+        border-radius: 50%;
+        animation: spin 0.85s linear infinite;
+    }
+    @@keyframes spin { to { transform: rotate(360deg); } }
+    .gen-overlay-title {
+        font-size: 18px; font-weight: 700; color: #fff;
+    }
+    .gen-overlay-sub {
+        font-size: 13px; color: rgba(255,255,255,0.6);
+        text-align: center; max-width: 320px; line-height: 1.6;
+    }
+    /* button state while generating */
+    .gen-btn-loading {
+        opacity: 0.65 !important;
+        cursor: not-allowed !important;
+        pointer-events: none;
+    }
+</style>
+
+@* ── Full-page loading overlay (shown while generate previews runs) ── *@
+<div class="gen-overlay" id="genOverlay">
+    <div class="gen-spinner"></div>
+    <div class="gen-overlay-title">Generating Slide Previews…</div>
+    <div class="gen-overlay-sub">
+        LibreOffice is converting your PowerPoint and rendering each slide.<br>
+        This takes <strong>15 – 60 seconds</strong> depending on file size.<br>
+        Please do not close or refresh the page.
+    </div>
+</div>
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home"           asp-action="Index"        class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module"         asp-action="Index"        class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item active">Materials</a>
+            <a asp-controller="Task"           asp-action="Index"        class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule"  asp-action="Index"        class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress"       asp-action="Index"        class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder"       asp-action="Index"        class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar"       asp-action="Index"        class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings"       asp-action="Index"        class="wire-nav-item">Settings</a>
+        </nav>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Materials: @module?.ModuleName</h2>
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                <a asp-action="Upload" asp-route-moduleId="@module?.ModuleId" class="add-module-btn" style="text-decoration:none;">+ Add Material</a>
+                @if (Model.Any())
+                {
+                    <a asp-action="Analyze" asp-route-moduleId="@module?.ModuleId" class="generate-plan-btn" style="text-decoration:none;">Analyse &amp; Generate Tasks →</a>
+                }
+            </div>
+        </div>
+
+        <div class="page-container">
+            @if (TempData["Success"] != null)
+            {
+                <div style="background:#dcfce7; border:1px solid #86efac; color:#166534; padding:14px 20px; border-radius:8px; margin-bottom:20px; font-weight:500;">
+                    ✅ @TempData["Success"]
+                </div>
+            }
+            @if (TempData["Info"] != null)
+            {
+                <div style="background:#eff6ff; border:1px solid #93c5fd; color:#1e40af; padding:14px 20px; border-radius:8px; margin-bottom:20px; font-weight:500;">
+                    ℹ️ @TempData["Info"]
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; padding:14px 20px; border-radius:8px; margin-bottom:20px; font-weight:500;">
+                    ⚠️ @TempData["Error"]
+                </div>
+            }
+
+            @if (!Model.Any())
+            {
+                <div class="empty-state-box" style="text-align:center; padding:60px;">
+                    <h3 style="color:var(--sp-text-secondary);">No materials uploaded yet.</h3>
+                    <p>Upload slides, notes, or syllabus to help the AI build a better plan.</p>
+                </div>
+            }
+            else
+            {
+                <div class="tasks-grid">
+                    @foreach (var material in Model)
+                    {
+                        bool isPptx = material.FilePath != null &&
+                            (material.FilePath.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase) ||
+                             material.FilePath.EndsWith(".ppt",  StringComparison.OrdinalIgnoreCase));
+                        <div class="task-card-custom">
+                            <div class="task-card-top">
+                                <h3 style="font-size:16px;">@material.Title</h3>
+                                <span class="task-priority-badge low" style="text-transform:uppercase;">@material.MaterialType</span>
+                            </div>
+                            <p class="task-description-text">File: @(material.FileName ?? "Pasted Text")</p>
+                            <div class="task-info-row">
+                                <span>Uploaded:</span>
+                                <span>@material.UploadDate.ToString("dd MMM yyyy")</span>
+                            </div>
+                            <div class="task-info-row">
+                                <span>Content Size:</span>
+                                <span>@(material.RawText.Length) characters</span>
+                            </div>
+
+                            <div class="task-card-actions" style="margin-top:12px; flex-wrap:wrap; gap:8px;">
+                                @if (isPptx && material.FilePath != null)
+                                {
+                                    <form asp-action="GeneratePreviews"
+                                          asp-route-id="@material.MaterialId"
+                                          method="post"
+                                          style="flex:1;"
+                                          onsubmit="startGenerating(this, '@System.Web.HttpUtility.JavaScriptStringEncode(material.Title)')">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit"
+                                                class="task-delete-btn gen-preview-btn"
+                                                style="width:100%; cursor:pointer; border:none; background:#6c5ce7; color:#fff; border-radius:6px; padding:8px 10px; font-size:13px; font-weight:700;"
+                                                title="@(libreOfficeAvail ? "Convert slides to real preview images (30–60 sec)" : "Requires LibreOffice — see libreoffice.org")">
+                                            🖼 Generate Previews
+                                        </button>
+                                    </form>
+                                }
+                                <form asp-action="Delete" asp-route-id="@material.MaterialId" method="post" style="flex:1;">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit"
+                                            class="task-delete-btn"
+                                            style="width:100%; cursor:pointer; border:none;"
+                                            onclick="return confirm('Delete this material?')">
+                                        Delete
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+
+            <div style="margin-top:24px;">
+                <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="cancel-module-btn" style="text-decoration:none;">← Back to Modules</a>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+(function () {
+    var generating = false;
+
+    window.startGenerating = function (form, title) {
+        // Prevent double-submission
+        if (generating) return false;
+        generating = true;
+
+        // ── 1. Disable the clicked button and change its label ────────────────
+        var btn = form.querySelector('button[type="submit"]');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span style="display:inline-block;animation:spin 0.85s linear infinite;margin-right:6px;">⏳</span> Generating…';
+            btn.classList.add('gen-btn-loading');
+        }
+
+        // ── 2. Disable every other Generate/Delete button on the page ─────────
+        document.querySelectorAll('.gen-preview-btn, .task-delete-btn').forEach(function (b) {
+            b.disabled = true;
+            b.classList.add('gen-btn-loading');
+        });
+
+        // ── 3. Show full-page overlay ─────────────────────────────────────────
+        var overlay = document.getElementById('genOverlay');
+        if (overlay) {
+            // Inject the file title into the overlay subtitle
+            var sub = overlay.querySelector('.gen-overlay-sub');
+            if (sub && title) {
+                sub.innerHTML =
+                    'Converting <strong>' + escHtml(title) + '</strong> — rendering each slide as a PNG image.<br>' +
+                    'This takes <strong>15 – 60 seconds</strong> depending on file size.<br>' +
+                    'Please do not close or refresh the page.';
+            }
+            overlay.classList.add('active');
+        }
+
+        // Allow the form to submit normally (returns true so onsubmit doesn't block)
+        return true;
+    };
+
+    // Simple HTML escape to prevent XSS from the material title
+    function escHtml(str) {
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Safety net: if the user navigates back via browser Back button while the overlay
+    // is visible, hide it so the page is usable again.
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) {
+            var overlay = document.getElementById('genOverlay');
+            if (overlay) overlay.classList.remove('active');
+            generating = false;
+            document.querySelectorAll('.gen-preview-btn, .task-delete-btn').forEach(function (b) {
+                b.disabled = false;
+                b.classList.remove('gen-btn-loading');
+            });
+            // Restore original button text for generate buttons
+            document.querySelectorAll('.gen-preview-btn').forEach(function (b) {
+                b.innerHTML = '🖼 Generate Previews';
+            });
+        }
+    });
+}());
+</script>

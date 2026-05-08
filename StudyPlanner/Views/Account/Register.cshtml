@@ -1,0 +1,126 @@
+@model StudyPlanner.Models.ViewModels.RegisterViewModel
+
+@{
+    ViewData["Title"] = "Register";
+}
+
+<div class="auth-page">
+    <div class="auth-left">
+        <div class="auth-brand">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="auth-logo" />
+            <span>StudyPlanner</span>
+        </div>
+
+        <div class="auth-left-content">
+            <h1>Create Your Account</h1>
+            <p>
+                Join StudyPlanner and start managing your modules, tasks,
+                reminders, and study progress in one place.
+            </p>
+
+            <div class="auth-feature-box">
+                <h3>Why sign up?</h3>
+                <ul>
+                    <li>Track assignments and deadlines</li>
+                    <li>Organise your study routine</li>
+                    <li>Get AI-supported planning help</li>
+                    <li>Monitor your academic progress</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="auth-right">
+        <div class="auth-card">
+            <h2>Sign Up</h2>
+            <p class="auth-subtext">Create your student planner account</p>
+
+            <form asp-action="Register" method="post">
+                <div asp-validation-summary="ModelOnly" class="validation-message"></div>
+
+                <div class="form-group">
+                    <label asp-for="FullName"></label>
+                    <input asp-for="FullName" class="form-control" />
+                    <span asp-validation-for="FullName" class="validation-message"></span>
+                </div>
+
+                <div class="form-group">
+                    <label asp-for="Email"></label>
+                    <input asp-for="Email" class="form-control" />
+                    <span asp-validation-for="Email" class="validation-message"></span>
+                </div>
+
+                <div class="form-group">
+                    <label asp-for="Password"></label>
+                    <input asp-for="Password" id="passwordInput" type="password" class="form-control" />
+                    <span asp-validation-for="Password" class="validation-message"></span>
+
+                    <div class="password-help">
+                        Password must be at least 8 characters and include:
+                        uppercase, lowercase, number, and special character.
+                    </div>
+
+                    <div class="password-strength-wrapper">
+                        <div id="passwordStrengthBar" class="password-strength-bar"></div>
+                    </div>
+                    <p id="passwordStrengthText" class="password-strength-text">Strength: None</p>
+                </div>
+
+                <div class="form-group">
+                    <label asp-for="ConfirmPassword"></label>
+                    <input asp-for="ConfirmPassword" type="password" class="form-control" />
+                    <span asp-validation-for="ConfirmPassword" class="validation-message"></span>
+                </div>
+
+                <button type="submit" class="btn-submit">Create Account</button>
+            </form>
+
+            <div class="form-link">
+                <p>
+                    Already have an account?
+                    <a asp-controller="Account" asp-action="Login">Log in here</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        const passwordInput = document.getElementById("passwordInput");
+        const strengthBar = document.getElementById("passwordStrengthBar");
+        const strengthText = document.getElementById("passwordStrengthText");
+
+        passwordInput.addEventListener("input", function () {
+            const password = passwordInput.value;
+
+            let score = 0;
+
+            if (password.length >= 8) score++;
+            if (/[a-z]/.test(password)) score++;
+            if (/[A-Z]/.test(password)) score++;
+            if (/[0-9]/.test(password)) score++;
+            if (/[^A-Za-z0-9]/.test(password)) score++;
+
+            strengthBar.className = "password-strength-bar";
+
+            if (password.length === 0) {
+                strengthText.textContent = "Strength: None";
+                return;
+            }
+
+            if (score <= 2) {
+                strengthBar.classList.add("strength-weak");
+                strengthText.textContent = "Strength: Weak";
+            } else if (score <= 4) {
+                strengthBar.classList.add("strength-medium");
+                strengthText.textContent = "Strength: Medium";
+            } else {
+                strengthBar.classList.add("strength-strong");
+                strengthText.textContent = "Strength: Strong";
+            }
+        });
+    </script>
+}

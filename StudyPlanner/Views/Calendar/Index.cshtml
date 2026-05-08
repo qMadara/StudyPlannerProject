@@ -1,0 +1,298 @@
+@model List<StudyPlanner.Models.Reminder>
+
+@{
+    ViewData["Title"] = "Calendar Sync";
+
+    var reminders = Model ?? new List<StudyPlanner.Models.Reminder>();
+
+    var previewItems = reminders
+        .OrderBy(r => r.ReminderDateTime)
+        .Take(3)
+        .ToList();
+
+    var isCalendarConnected = ViewBag.IsCalendarConnected == true;
+}
+
+<style>
+    header, footer {
+        display: none;
+    }
+
+    body {
+        margin-bottom: 0;
+    }
+</style>
+
+<div class="calendar-wire-page">
+
+    <header class="calendar-wire-navbar">
+        <div class="calendar-wire-brand">StudyPlanner</div>
+
+        <nav class="calendar-wire-nav">
+            <a asp-controller="Home" asp-action="Index">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index">Modules</a>
+            <a asp-controller="Task" asp-action="Index">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index">Progress</a>
+            <a asp-controller="Settings" asp-action="Index">Settings</a>
+        </nav>
+    </header>
+
+    <main class="calendar-wire-content">
+
+        <h1>Calendar Sync</h1>
+
+        <p class="calendar-page-subtext">
+            Connect your StudyPlanner account to Google Calendar to automatically sync your study sessions,
+            deadlines, and reminders. All your planned study activities will appear in your Google Calendar,
+            making it easier to manage your time and stay organized.
+        </p>
+
+        <!-- Connection Status -->
+        <section class="calendar-section">
+            <div class="calendar-section-header">
+                <h3>Connection Status</h3>
+            </div>
+
+            <div class="calendar-section-body">
+                <div class="calendar-status-grid">
+
+                    <div class="calendar-status-item">
+                        <span class="calendar-status-label">Provider</span>
+
+                        <div class="calendar-provider-box">
+                            <div class="google-icon-box">G</div>
+                            <strong>Google Calendar</strong>
+                        </div>
+                    </div>
+
+                    <div class="calendar-status-item">
+                        <span class="calendar-status-label">Sync Status</span>
+
+                        @if (isCalendarConnected)
+                        {
+                            <div class="calendar-sync-status">
+                                <span class="sync-dot"></span>
+                                <strong>Connected</strong>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="calendar-sync-status not-connected">
+                                <span class="sync-dot disconnected"></span>
+                                <strong>Not Connected</strong>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="calendar-status-item">
+                        <span class="calendar-status-label">Last Synced</span>
+
+                        @if (isCalendarConnected)
+                        {
+                            <div>
+                                <strong>@DateTime.Now.ToString("MMM dd, yyyy")</strong>
+                                <p>@DateTime.Now.ToString("h:mm tt")</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <div>
+                                <strong>Never synced</strong>
+                                <p>Google Calendar not connected</p>
+                            </div>
+                        }
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <div class="calendar-main-grid">
+
+            <!-- Left column -->
+            <div class="calendar-left-column">
+
+                <section class="calendar-section">
+                    <div class="calendar-section-header">
+                        <h3>Sync Actions</h3>
+                    </div>
+
+                    <div class="calendar-section-body">
+
+                        <button type="button" class="calendar-connect-btn" onclick="showCalendarToast('To sync with Google Calendar: click Export below to download the .ics file, then open Google Calendar → Settings → Import &amp; Export → Import.', 'info')">
+                            <span class="google-icon-box">G</span>
+                            How to Connect Google Calendar
+                        </button>
+
+                        <p class="calendar-help-text">
+                            Export your schedule as an .ics file and import it into Google Calendar.
+                        </p>
+
+                        <hr class="calendar-divider" />
+
+                        <a asp-controller="Calendar" asp-action="ExportICS" class="calendar-sync-btn" style="display:inline-block;text-decoration:none;text-align:center;">
+                            ⬇ Export to Calendar (.ics)
+                        </a>
+
+                        <button type="button" class="calendar-disconnect-btn" onclick="showCalendarToast(@(isCalendarConnected ? "'Calendar disconnected successfully.'" : "'No calendar is currently connected.'"), @(isCalendarConnected ? "'success'" : "'warn'"))">
+                            Disconnect Calendar
+                        </button>
+
+                        <p class="calendar-help-text">
+                            Remove calendar connection. Events will not be deleted from StudyPlanner.
+                        </p>
+
+                        <div id="calendar-toast" style="display:none;margin-top:14px;padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.5;"></div>
+                    </div>
+                </section>
+
+                <section class="calendar-section">
+                    <div class="calendar-section-header">
+                        <h3>Sync Settings</h3>
+                    </div>
+
+                    <div class="calendar-section-body">
+                        <p class="calendar-help-text top-no-margin">
+                            Choose which items to sync with your calendar:
+                        </p>
+
+                        <div class="calendar-check-group">
+
+                            <label class="calendar-check-item">
+                                <input type="checkbox" checked />
+                                <div>
+                                    <strong>Sync Study Sessions</strong>
+                                    <span>Study sessions from your generated plan will appear in your calendar.</span>
+                                </div>
+                            </label>
+
+                            <label class="calendar-check-item">
+                                <input type="checkbox" checked />
+                                <div>
+                                    <strong>Sync Deadlines</strong>
+                                    <span>Task and assignment deadlines will be synced as calendar events.</span>
+                                </div>
+                            </label>
+
+                            <label class="calendar-check-item">
+                                <input type="checkbox" checked />
+                                <div>
+                                    <strong>Sync Reminders</strong>
+                                    <span>StudyPlanner reminders will create calendar notifications.</span>
+                                </div>
+                            </label>
+
+                            <hr class="calendar-divider" />
+
+                            <label class="calendar-check-item">
+                                <input type="checkbox" checked />
+                                <div>
+                                    <strong>Enable Auto-Sync</strong>
+                                    <span>Automatically sync changes when Google Calendar integration is active.</span>
+                                </div>
+                            </label>
+
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- Right column -->
+            <div class="calendar-right-column">
+
+                <section class="calendar-section">
+                    <div class="calendar-section-header">
+                        <h3>Calendar Items Preview</h3>
+                    </div>
+
+                    <div class="calendar-section-body">
+                        <p class="calendar-help-text top-no-margin">
+                            These are your StudyPlanner reminders. They will only sync to Google Calendar after connection is added.
+                        </p>
+
+                        @if (previewItems.Count == 0)
+                        {
+                            <div class="calendar-preview-empty">
+                                No reminders available to preview yet.
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var item in previewItems)
+                            {
+                                <div class="calendar-preview-card reminder">
+                                    <div class="calendar-preview-top">
+                                        <div>
+                                            <strong>Reminder</strong>
+                                            <span>StudyPlanner Alert</span>
+                                        </div>
+                                    </div>
+
+                                    <h4>Task @item.TaskId</h4>
+                                    <p>Reminder from StudyPlanner</p>
+                                    <small>
+                                        @item.ReminderDateTime.ToString("ddd, MMM dd") ·
+                                        @item.ReminderDateTime.ToString("h:mm tt")
+                                    </small>
+                                </div>
+                            }
+
+                            <p class="calendar-help-text">
+                                This is only a preview. Nothing is sent to Google Calendar until real sync is connected.
+                            </p>
+                        }
+                    </div>
+                </section>
+
+            </div>
+
+        </div>
+
+        @if (isCalendarConnected)
+        {
+            <div class="calendar-success-box">
+                <div class="calendar-success-icon">✓</div>
+
+                <div>
+                    <strong>Sync Successful</strong>
+                    <p>
+                        Your StudyPlanner calendar data has been synced successfully.
+                    </p>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="calendar-warning-box">
+                <div class="calendar-warning-icon">!</div>
+
+                <div>
+                    <strong>Google Calendar Not Connected</strong>
+                    <p>
+                        Calendar sync is not active yet. Connect Google Calendar before syncing.
+                    </p>
+                </div>
+            </div>
+        }
+
+    </main>
+</div>
+
+<script>
+    function showCalendarToast(message, type) {
+        var toast = document.getElementById('calendar-toast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.style.display = 'block';
+        if (type === 'success') {
+            toast.style.background = '#dcfce7'; toast.style.border = '1px solid #86efac'; toast.style.color = '#166534';
+        } else if (type === 'warn') {
+            toast.style.background = '#fef9c3'; toast.style.border = '1px solid #fde047'; toast.style.color = '#854d0e';
+        } else {
+            toast.style.background = '#eff6ff'; toast.style.border = '1px solid #93c5fd'; toast.style.color = '#1e40af';
+        }
+        setTimeout(function () { toast.style.display = 'none'; }, 5000);
+    }
+</script>

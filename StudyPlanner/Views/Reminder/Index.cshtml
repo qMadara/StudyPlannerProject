@@ -1,0 +1,240 @@
+@model List<StudyPlanner.Models.Reminder>
+
+@{
+    ViewData["Title"] = "Reminders";
+    var reminders = Model ?? new List<StudyPlanner.Models.Reminder>();
+
+    var today = DateTime.Today;
+
+    var todaysReminders = reminders
+        .Where(r => r.ReminderDateTime.Date == today && !r.IsSent)
+        .ToList();
+
+    var overdueReminders = reminders
+        .Where(r => r.ReminderDateTime.Date < today && !r.IsSent)
+        .ToList();
+
+    var upcomingReminders = reminders
+        .Where(r => r.ReminderDateTime.Date > today && !r.IsSent)
+        .Take(4)
+        .ToList();
+}
+
+<style>
+    header, footer {
+        display: none;
+    }
+
+    body {
+        margin-bottom: 0;
+    }
+</style>
+
+<div class="reminder-wire-page">
+
+    <header class="reminder-wire-navbar">
+        <div class="reminder-wire-brand">StudyPlanner</div>
+
+        <nav class="reminder-wire-nav">
+            <a asp-controller="Home" asp-action="Index">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index">Modules</a>
+            <a asp-controller="Task" asp-action="Index">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="active">Reminders</a>
+            <a asp-controller="Settings" asp-action="Index">Settings</a>
+        </nav>
+    </header>
+
+    <main class="reminder-wire-content">
+
+        <h1>Reminders</h1>
+
+        @if (TempData["Message"] != null)
+        {
+            <div style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:12px 16px;margin-bottom:16px;color:#166534;font-size:14px;">
+                ✓ @TempData["Message"]
+            </div>
+        }
+
+        <div class="reminder-filter-box">
+            <a asp-controller="Reminder" asp-action="Create" class="reminder-add-btn">Add Reminder</a>
+
+            <select>
+                <option>All Modules</option>
+            </select>
+
+            <select>
+                <option>All Dates</option>
+            </select>
+
+            <span>Showing @reminders.Count reminders</span>
+        </div>
+
+        <div class="reminder-main-grid">
+
+            <section class="reminder-list-panel">
+                <div class="reminder-panel-header">
+                    <h3>All Reminders</h3>
+                </div>
+
+                <div class="reminder-list-body">
+                    @if (reminders.Count == 0)
+                    {
+                        <div class="reminder-empty-box">
+                            <p>No reminders added yet.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var reminder in reminders)
+                        {
+                            var isOverdue = reminder.ReminderDateTime.Date < today && !reminder.IsSent;
+                            var isToday = reminder.ReminderDateTime.Date == today && !reminder.IsSent;
+                            var cardClass = reminder.IsSent ? "sent" : isOverdue ? "overdue" : isToday ? "today" : "upcoming";
+                            var badgeText = reminder.IsSent ? "Sent" : isOverdue ? "Overdue" : isToday ? "Today" : "Upcoming";
+
+                            <div class="reminder-item-card @cardClass">
+                                <div class="reminder-item-top">
+                                    <div>
+                                        <h4>Reminder for Task @reminder.TaskId</h4>
+                                        <p>Reminder: @reminder.ReminderDateTime.ToString("dd MMM yyyy 'at' h:mm tt")</p>
+                                    </div>
+
+                                    <span class="reminder-badge @cardClass">@badgeText</span>
+                                </div>
+
+                                <div class="reminder-item-actions">
+                                    <a asp-controller="Reminder" asp-action="Edit" asp-route-id="@reminder.ReminderId">Edit</a>
+                                    <a asp-controller="Reminder" asp-action="Delete" asp-route-id="@reminder.ReminderId" style="color:#dc2626;">Delete</a>
+                                </div>
+
+                                <div class="reminder-mark-row">
+                                    @if (reminder.IsSent)
+                                    {
+                                        <input type="checkbox" checked disabled />
+                                        <span>Marked as sent</span>
+                                    }
+                                    else
+                                    {
+                                        <form asp-controller="Reminder" asp-action="MarkSent" method="post" style="display:contents;">
+                                            <input type="hidden" name="id" value="@reminder.ReminderId" />
+                                            <input type="checkbox" onclick="this.form.submit()" style="cursor:pointer;" />
+                                            <span style="cursor:pointer;" onclick="this.previousElementSibling.previousElementSibling.click()">Mark as Sent</span>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </section>
+
+            <aside class="reminder-side-column">
+
+                <div class="reminder-side-card today-card">
+                    <h3>Today's Reminders</h3>
+
+                    <div class="reminder-side-body">
+                        @if (todaysReminders.Count == 0)
+                        {
+                            <p>No reminders scheduled for today.</p>
+                        }
+                        else
+                        {
+                            @foreach (var reminder in todaysReminders.Take(2))
+                            {
+                                <div class="side-reminder-item">
+                                    <strong>Reminder for Task @reminder.TaskId</strong>
+                                    <span>@reminder.ReminderDateTime.ToString("h:mm tt")</span>
+                                </div>
+                            }
+
+                            <p class="side-count">@todaysReminders.Count reminder(s) scheduled for today</p>
+                        }
+                    </div>
+                </div>
+
+                <div class="reminder-side-card overdue-card">
+                    <h3>Overdue Reminders</h3>
+
+                    <div class="reminder-side-body">
+                        @if (overdueReminders.Count == 0)
+                        {
+                            <p>No overdue reminders.</p>
+                        }
+                        else
+                        {
+                            @foreach (var reminder in overdueReminders.Take(2))
+                            {
+                                <div class="side-reminder-item">
+                                    <strong>Reminder for Task @reminder.TaskId</strong>
+                                    <span class="danger">Due: @reminder.ReminderDateTime.ToString("dd MMM, h:mm tt")</span>
+                                </div>
+                            }
+
+                            <p class="side-count danger">@overdueReminders.Count overdue reminder(s)</p>
+                        }
+                    </div>
+                </div>
+
+                <div class="reminder-side-card">
+                    <h3>Upcoming Reminders</h3>
+
+                    <div class="reminder-side-body">
+                        @if (upcomingReminders.Count == 0)
+                        {
+                            <p>No upcoming reminders.</p>
+                        }
+                        else
+                        {
+                            @foreach (var reminder in upcomingReminders)
+                            {
+                                <div class="side-reminder-item">
+                                    <strong>Reminder for Task @reminder.TaskId</strong>
+                                    <span>@reminder.ReminderDateTime.ToString("dd MMM, h:mm tt")</span>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+
+                <div class="reminder-calendar-card">
+                    <h3>@DateTime.Now.ToString("MMMM yyyy")</h3>
+
+                    <div class="mini-calendar-grid">
+                        <strong>S</strong>
+                        <strong>M</strong>
+                        <strong>T</strong>
+                        <strong>W</strong>
+                        <strong>T</strong>
+                        <strong>F</strong>
+                        <strong>S</strong>
+
+                        @for (int i = 1; i <= 30; i++)
+                        {
+                            var hasReminder = reminders.Any(r => r.ReminderDateTime.Day == i && r.ReminderDateTime.Month == DateTime.Now.Month);
+                            var isTodayNumber = i == DateTime.Now.Day;
+
+                            <span class="@(isTodayNumber ? "today" : hasReminder ? "has-reminder" : "")">@i</span>
+                        }
+                    </div>
+
+                    <div class="calendar-legend">
+                        <span><i class="today"></i> Today</span>
+                        <span><i class="overdue"></i> Overdue</span>
+                        <span><i class="has-reminder"></i> Has reminder</span>
+                    </div>
+                </div>
+
+            </aside>
+
+        </div>
+
+        <div class="reminder-bottom-actions">
+            <a asp-controller="Progress" asp-action="Index" class="reminder-light-btn">Back to Progress</a>
+            <a asp-controller="Calendar" asp-action="Index" class="reminder-dark-btn">View Calendar</a>
+        </div>
+
+    </main>
+</div>

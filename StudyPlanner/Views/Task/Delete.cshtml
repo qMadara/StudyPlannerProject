@@ -1,0 +1,59 @@
+@model StudyPlanner.Models.TaskItem
+
+@{
+    ViewData["Title"] = "Delete Task";
+}
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item active">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Delete Task</h2>
+        </div>
+
+        <div class="page-container">
+            <div class="task-form-wire-card">
+                <h2>Are you sure you want to delete this task?</h2>
+
+                <p>This action cannot be undone.</p>
+
+                <div class="task-detail-row">
+                    <strong>Task:</strong>
+                    <p>@Model.Title</p>
+                </div>
+
+                <div class="task-detail-row">
+                    <strong>Due Date:</strong>
+                    <p>@Model.DueDate.ToString("dd MMM yyyy")</p>
+                </div>
+
+                <form asp-action="DeleteConfirmed" method="post">
+                    <input type="hidden" name="id" value="@Model.TaskItemId" />
+
+                    <div class="task-form-buttons">
+                        <button type="submit" class="task-delete-confirm-btn">Delete Task</button>
+                        <a asp-controller="Task" asp-action="Index" class="cancel-task-btn">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+</div>

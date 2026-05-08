@@ -1,0 +1,422 @@
+@model List<StudyPlanner.Models.ViewModels.DraftTaskItem>
+@{
+    ViewData["Title"] = "Review AI Plan";
+    var module    = ViewBag.Module as StudyPlanner.Models.Module;
+    int moduleId  = ViewBag.ModuleId  ?? 0;
+    int matCount  = ViewBag.MaterialsCount ?? 0;
+    int taskCount = Model?.Count ?? 0;
+    string todayStr = DateTime.Today.ToString("yyyy-MM-dd");
+}
+
+<style>
+    header, footer { display: none; }
+
+    /* ── info banner ── */
+    .pr-info-banner {
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1e40af;
+        padding: 13px 18px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 500;
+        margin-bottom: 24px;
+        line-height: 1.6;
+    }
+
+    /* ── action bar ── */
+    .pr-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .pr-bar h3 { margin: 0; font-size: 17px; font-weight: 800; color: var(--sp-text); }
+    .pr-bar p  { margin: 4px 0 0; font-size: 13px; color: var(--sp-text-secondary); }
+
+    /* ── draft task cards ── */
+    .draft-card {
+        background: var(--sp-surface);
+        border: 1px solid var(--sp-border);
+        border-radius: 14px;
+        margin-bottom: 16px;
+        overflow: hidden;
+        transition: border-color 0.15s, opacity 0.15s;
+    }
+    .draft-card.excluded {
+        opacity: 0.45;
+        border-style: dashed;
+    }
+    .draft-card-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 18px;
+        background: var(--sp-bg);
+        border-bottom: 1px solid var(--sp-border);
+    }
+    .draft-card-num {
+        font-size: 12px;
+        font-weight: 700;
+        background: var(--sp-primary-soft, #ede9fe);
+        color: var(--sp-primary);
+        border-radius: 20px;
+        padding: 2px 11px;
+        white-space: nowrap;
+    }
+    .draft-include-wrap {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--sp-text-secondary);
+        cursor: pointer;
+        margin-left: auto;
+        user-select: none;
+    }
+    .draft-include-wrap input[type="checkbox"] {
+        width: 15px; height: 15px;
+        accent-color: var(--sp-primary);
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+    .draft-remove-btn {
+        background: transparent;
+        border: 1px solid #fca5a5;
+        color: #ef4444;
+        padding: 4px 11px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .draft-remove-btn:hover { background: #fef2f2; }
+
+    /* ── card body ── */
+    .draft-card-body {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+    .draft-field label {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--sp-text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        margin-bottom: 5px;
+    }
+    .pr-input {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid var(--sp-border);
+        border-radius: 8px;
+        font-size: 14px;
+        font-family: inherit;
+        background: var(--sp-bg);
+        color: var(--sp-text);
+        transition: border-color 0.15s;
+        box-sizing: border-box;
+    }
+    .pr-input:focus { outline: none; border-color: var(--sp-primary); background: #fff; }
+    textarea.pr-input { resize: vertical; min-height: 72px; }
+    select.pr-input   { cursor: pointer; }
+
+    .draft-row3 {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 14px;
+    }
+    @@media (max-width: 680px) {
+        .draft-row3 { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* ── buttons ── */
+    .pr-save-btn {
+        background: var(--sp-primary);
+        color: #fff;
+        border: none;
+        padding: 11px 26px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .pr-save-btn:hover { opacity: 0.88; }
+    .pr-add-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 14px;
+        background: var(--sp-surface);
+        border: 2px dashed var(--sp-border);
+        border-radius: 14px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--sp-text-secondary);
+        cursor: pointer;
+        margin-bottom: 24px;
+        transition: all 0.15s;
+    }
+    .pr-add-btn:hover {
+        border-color: var(--sp-primary);
+        color: var(--sp-primary);
+        background: var(--sp-primary-soft, #ede9fe);
+    }
+    .pr-bottom {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 20px 0 8px;
+        border-top: 1px solid var(--sp-border);
+    }
+    .pr-cancel-link {
+        display: inline-flex;
+        align-items: center;
+        padding: 11px 20px;
+        border: 1px solid var(--sp-border);
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--sp-text-secondary);
+        text-decoration: none;
+    }
+    .pr-cancel-link:hover { background: var(--sp-bg); text-decoration: none; }
+</style>
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home"           asp-action="Index"        class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module"         asp-action="Index"        class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item active">Materials</a>
+            <a asp-controller="Task"           asp-action="Index"        class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule"  asp-action="Index"        class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress"       asp-action="Index"        class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder"       asp-action="Index"        class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar"       asp-action="Index"        class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings"       asp-action="Index"        class="wire-nav-item">Settings</a>
+        </nav>
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>
+                AI Plan Review
+                @if (module != null)
+                {
+                    <span class="task-topbar-module-tag">@module.ModuleName</span>
+                }
+            </h2>
+        </div>
+
+        <div class="page-container">
+
+            <div class="pr-info-banner">
+                💡 The AI has suggested <strong>@taskCount task(s)</strong> based on your <strong>@matCount</strong> uploaded file(s).
+                Review each suggested task below — edit the title, description, due date, and study time as needed.
+                Uncheck or remove any task you don't want. You can also add your own custom tasks.
+                When you're happy, click <strong>Save Plan</strong> to create the tasks.
+            </div>
+
+            <form id="planForm"
+                  asp-controller="ModuleMaterial"
+                  asp-action="SaveReviewedPlan"
+                  method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="moduleId" value="@moduleId" />
+
+                <div class="pr-bar">
+                    <div>
+                        <h3>Suggested Tasks (@taskCount)</h3>
+                        <p>Edit before saving — changes here do not affect your task list until you click Save Plan.</p>
+                    </div>
+                    <button type="submit" class="pr-save-btn">💾 Save Plan</button>
+                </div>
+
+                <div id="tasksContainer">
+                    @for (int i = 0; i < Model.Count; i++)
+                    {
+                        var t = Model[i];
+                        <div class="draft-card" id="card-@i">
+
+                            <div class="draft-card-header">
+                                <span class="draft-card-num">Task @(i + 1)</span>
+
+                                <label class="draft-include-wrap">
+                                    <input type="checkbox"
+                                           name="tasks[@i].IncludeInPlan"
+                                           id="inc-@i"
+                                           value="true"
+                                           checked
+                                           onchange="toggleCard(this,@i)" />
+                                    Include in plan
+                                </label>
+
+                                <button type="button"
+                                        class="draft-remove-btn"
+                                        onclick="removeCard(@i)">× Remove</button>
+                            </div>
+
+                            <div class="draft-card-body" id="body-@i">
+                                <input type="hidden" name="tasks[@i].MaterialId" value="@t.MaterialId" />
+
+                                <div class="draft-field">
+                                    <label>Task Title</label>
+                                    <input type="text"
+                                           name="tasks[@i].Title"
+                                           value="@t.Title"
+                                           class="pr-input"
+                                           placeholder="Task title..." />
+                                </div>
+
+                                <div class="draft-row3">
+                                    <div class="draft-field">
+                                        <label>Due Date</label>
+                                        <input type="date"
+                                               name="tasks[@i].DueDate"
+                                               value="@t.DueDate"
+                                               class="pr-input" />
+                                    </div>
+                                    <div class="draft-field">
+                                        <label>Priority</label>
+                                        <select name="tasks[@i].Priority" class="pr-input">
+                                            @foreach (var opt in new[] { "Low", "Medium", "High", "Very High" })
+                                            {
+                                                if (t.Priority == opt)
+                                                {
+                                                    <option value="@opt" selected>@opt</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="@opt">@opt</option>
+                                                }
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="draft-field">
+                                        <label>Study Time (min)</label>
+                                        <input type="number"
+                                               name="tasks[@i].EstimatedMinutes"
+                                               value="@t.EstimatedMinutes"
+                                               class="pr-input"
+                                               min="5"
+                                               max="480" />
+                                    </div>
+                                </div>
+
+                                <div class="draft-field">
+                                    <label>Description</label>
+                                    <textarea name="tasks[@i].Description"
+                                              class="pr-input"
+                                              rows="3"
+                                              placeholder="What should you do for this task...">@t.Description</textarea>
+                                </div>
+
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <button type="button" class="pr-add-btn" onclick="addCustomTask()">
+                    ＋ Add a custom task
+                </button>
+
+                <div class="pr-bottom">
+                    <button type="submit" class="pr-save-btn">💾 Save Plan</button>
+                    <a asp-action="Index" asp-route-moduleId="@moduleId" class="pr-cancel-link">Cancel</a>
+                </div>
+
+            </form>
+        </div>
+    </main>
+</div>
+
+<script>
+(function () {
+    window.removeCard = function (idx) {
+        var cb   = document.getElementById('inc-'  + idx);
+        var card = document.getElementById('card-' + idx);
+        var body = document.getElementById('body-' + idx);
+        if (cb)   cb.checked = false;
+        if (card) card.classList.add('excluded');
+        if (body) body.style.display = 'none';
+    };
+
+    window.toggleCard = function (cb, idx) {
+        var card = document.getElementById('card-' + idx);
+        var body = document.getElementById('body-' + idx);
+        if (card) card.classList.toggle('excluded', !cb.checked);
+        if (body) body.style.display = cb.checked ? '' : 'none';
+    };
+
+    window.addCustomTask = function () {
+        var idx   = document.querySelectorAll('.draft-card').length;
+        var today = new Date().toISOString().substring(0, 10);
+        var html  =
+            '<div class="draft-card" id="card-' + idx + '">' +
+                '<div class="draft-card-header">' +
+                    '<span class="draft-card-num">Task ' + (idx + 1) + '</span>' +
+                    '<label class="draft-include-wrap">' +
+                        '<input type="checkbox" name="tasks[' + idx + '].IncludeInPlan" id="inc-' + idx + '" value="true" checked onchange="toggleCard(this,' + idx + ')" />' +
+                        ' Include in plan' +
+                    '</label>' +
+                    '<button type="button" class="draft-remove-btn" onclick="removeCard(' + idx + ')">× Remove</button>' +
+                '</div>' +
+                '<div class="draft-card-body" id="body-' + idx + '">' +
+                    '<div class="draft-field">' +
+                        '<label>Task Title</label>' +
+                        '<input type="text" name="tasks[' + idx + '].Title" value="" class="pr-input" placeholder="Task title..." />' +
+                    '</div>' +
+                    '<div class="draft-row3">' +
+                        '<div class="draft-field">' +
+                            '<label>Due Date</label>' +
+                            '<input type="date" name="tasks[' + idx + '].DueDate" value="' + today + '" class="pr-input" />' +
+                        '</div>' +
+                        '<div class="draft-field">' +
+                            '<label>Priority</label>' +
+                            '<select name="tasks[' + idx + '].Priority" class="pr-input">' +
+                                '<option value="Low">Low</option>' +
+                                '<option value="Medium" selected>Medium</option>' +
+                                '<option value="High">High</option>' +
+                                '<option value="Very High">Very High</option>' +
+                            '</select>' +
+                        '</div>' +
+                        '<div class="draft-field">' +
+                            '<label>Study Time (min)</label>' +
+                            '<input type="number" name="tasks[' + idx + '].EstimatedMinutes" value="60" class="pr-input" min="5" max="480" />' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="draft-field">' +
+                        '<label>Description</label>' +
+                        '<textarea name="tasks[' + idx + '].Description" class="pr-input" rows="3" placeholder="What should you do for this task..."></textarea>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        var container = document.getElementById('tasksContainer');
+        var wrapper   = document.createElement('div');
+        wrapper.innerHTML = html;
+        container.appendChild(wrapper.firstElementChild);
+        wrapper.firstElementChild?.querySelector('input[type="text"]')?.focus();
+    };
+}());
+</script>

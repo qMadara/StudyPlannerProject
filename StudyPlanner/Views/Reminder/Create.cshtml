@@ -1,0 +1,96 @@
+@model StudyPlanner.Models.Reminder
+
+@{
+    ViewData["Title"] = "Add Reminder";
+}
+
+<style>
+    header, footer {
+        display: none;
+    }
+
+    body {
+        margin-bottom: 0;
+    }
+</style>
+
+<div class="reminder-wire-page">
+
+    <header class="reminder-wire-navbar">
+        <div class="reminder-wire-brand">StudyPlanner</div>
+
+        <nav class="reminder-wire-nav">
+            <a asp-controller="Home" asp-action="Index">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index">Modules</a>
+            <a asp-controller="Task" asp-action="Index">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="active">Reminders</a>
+            <a asp-controller="Settings" asp-action="Index">Settings</a>
+        </nav>
+    </header>
+
+    <main class="reminder-wire-content">
+
+        <h1>Add Reminder</h1>
+
+        <div class="add-reminder-layout">
+
+            <section class="add-reminder-card">
+                <div class="add-reminder-card-header">
+                    <h3>Create New Reminder</h3>
+                </div>
+
+                <form asp-action="Create" method="post" class="add-reminder-form">
+
+                    <div class="add-reminder-group">
+                        <label asp-for="TaskId">Task <span>*</span></label>
+                        <select asp-for="TaskId" asp-items="ViewBag.Tasks" class="add-reminder-input">
+                            <option value="">Select task</option>
+                        </select>
+                        <span asp-validation-for="TaskId" class="validation-message"></span>
+                    </div>
+
+                    <div class="add-reminder-group">
+                        <label asp-for="ReminderDateTime">Reminder Date and Time <span>*</span></label>
+                        <input asp-for="ReminderDateTime" class="add-reminder-input" type="datetime-local" />
+                        <span asp-validation-for="ReminderDateTime" class="validation-message"></span>
+                    </div>
+
+                    <div class="add-reminder-group">
+                        <label asp-for="IsSent">Reminder Status</label>
+                        <select asp-for="IsSent" class="add-reminder-input">
+                            <option value="false">Not sent</option>
+                            <option value="true">Sent</option>
+                        </select>
+                        <span asp-validation-for="IsSent" class="validation-message"></span>
+                    </div>
+
+                    <div class="add-reminder-actions">
+                        <button type="submit" class="reminder-dark-btn">Save Reminder</button>
+                        <a asp-controller="Reminder" asp-action="Index" class="reminder-light-btn">Cancel</a>
+                    </div>
+
+                </form>
+            </section>
+
+            <aside class="add-reminder-side-card">
+                <h3>Reminder Tips</h3>
+
+                <div class="add-reminder-side-body">
+                    <p>
+                        Choose the task you want to be reminded about, then set the date and time.
+                    </p>
+
+                    <ul>
+                        <li>Use reminders for important deadlines.</li>
+                        <li>Set reminders before the actual due date.</li>
+                        <li>Check your reminders page regularly.</li>
+                    </ul>
+                </div>
+            </aside>
+
+        </div>
+
+    </main>
+</div>

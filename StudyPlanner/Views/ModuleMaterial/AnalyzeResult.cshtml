@@ -1,0 +1,94 @@
+@model List<StudyPlanner.Services.ParsedTopic>
+@{
+    ViewData["Title"] = "AI Analysis Result";
+    var module = ViewBag.Module as StudyPlanner.Models.Module;
+    int tasksCreated = ViewBag.TasksCreated ?? 0;
+    int tasksSkipped = ViewBag.TasksSkipped ?? 0;
+}
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item active">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>AI Analysis: @module?.ModuleName</h2>
+            <p style="color:var(--sp-text-secondary); margin:0;">Analyzed @ViewBag.MaterialsCount materials</p>
+        </div>
+
+        <div class="page-container">
+
+            @* ── task creation result banner ── *@
+            @if (tasksCreated > 0)
+            {
+                <div style="background:#dcfce7;border:1px solid #86efac;color:#166534;padding:14px 20px;border-radius:10px;margin-bottom:20px;font-weight:600;display:flex;justify-content:space-between;align-items:center;">
+                    <span>✅ @tasksCreated task(s) created for @module?.ModuleName.@(tasksSkipped > 0 ? $" {tasksSkipped} already existed and were skipped." : "")</span>
+                    <a asp-controller="Task" asp-action="Index" asp-route-moduleId="@module?.ModuleId" style="background:#16a34a;color:#fff;padding:7px 16px;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;">View Tasks →</a>
+                </div>
+            }
+            else if (tasksSkipped > 0)
+            {
+                <div style="background:#fef9c3;border:1px solid #fde047;color:#854d0e;padding:14px 20px;border-radius:10px;margin-bottom:20px;font-weight:600;display:flex;justify-content:space-between;align-items:center;">
+                    <span>⚠️ All @tasksSkipped task(s) for this module already exist — nothing new to create.</span>
+                    <a asp-controller="Task" asp-action="Index" asp-route-moduleId="@module?.ModuleId" style="background:#d97706;color:#fff;padding:7px 16px;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;">View Tasks →</a>
+                </div>
+            }
+
+            @if (!Model.Any())
+            {
+                <div class="empty-state-box" style="text-align:center; padding:60px;">
+                    <h3 style="color:var(--sp-text-secondary);">Could not extract topics.</h3>
+                    <p>The materials contained @(ViewBag.TextLength ?? 0) characters but no recognisable structure was found.</p>
+                    <p style="color:#94a3b8; font-size:13px; margin-top:8px;">Try uploading files with clear headings, slide titles, or numbered sections, or paste the course outline as plain text.</p>
+                    <a asp-action="Index" asp-route-moduleId="@module?.ModuleId" class="cancel-module-btn" style="text-decoration:none; margin-top:16px; display:inline-block;">← Back to Materials</a>
+                </div>
+            }
+            else
+            {
+                <div class="topics-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:12px;">
+                    <div>
+                        <h1 style="font-size:24px; font-weight:800; color:var(--sp-text); margin:0 0 4px;">Extracted Topics</h1>
+                        <p style="color:var(--sp-text-secondary); font-size:13px; margin:0;">@Model.Count topic(s) found across @ViewBag.MaterialsCount material(s) — for reference only</p>
+                    </div>
+                </div>
+
+                <div class="tasks-grid">
+                    @foreach (var topic in Model)
+                    {
+                        <div class="task-card-custom">
+                            <div class="task-card-top">
+                                <h3 style="font-size:17px;">@topic.Title</h3>
+                                <span class="task-priority-badge medium">~@topic.EstimatedHours hrs</span>
+                            </div>
+                            <p class="task-description-text">@topic.Content</p>
+                            <hr />
+                            <div class="task-info-row">
+                                <span>Category:</span>
+                                <span style="color:var(--sp-primary); font-weight:600;">Study Topic</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+
+            <div style="margin-top:24px;">
+                <a asp-action="Index" asp-route-moduleId="@module?.ModuleId" class="cancel-module-btn" style="text-decoration:none;">← Back to Materials</a>
+            </div>
+        </div>
+    </main>
+</div>

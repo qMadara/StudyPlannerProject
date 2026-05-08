@@ -1,0 +1,431 @@
+@model string
+
+@{
+    ViewData["Title"] = "Practice Exercise";
+    var task       = ViewBag.Task       as StudyPlanner.Models.TaskItem;
+    var moduleName = ViewBag.ModuleName as string ?? "";
+    var genAt      = ViewBag.GeneratedAt is DateTime dt ? dt : DateTime.Now;
+
+    // Parse exercises — split on ## EXERCISE headers
+    var exerciseText = Model ?? "";
+    var exercises = new List<(string Title, string VisiblePart, string AnswerPart)>();
+
+    var rawParts = System.Text.RegularExpressions.Regex.Split(
+        exerciseText, @"(?=## EXERCISE \d)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    foreach (var part in rawParts)
+    {
+        var trimmed = part.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed)) continue;
+
+        // Extract exercise title (first line)
+        int firstNl   = trimmed.IndexOf('\n');
+        string title  = firstNl > 0 ? trimmed.Substring(0, firstNl).Trim().TrimStart('#').Trim() : trimmed.Trim('#').Trim();
+        string body   = firstNl > 0 ? trimmed.Substring(firstNl + 1).Trim() : "";
+
+        // Split on [ANSWER] / [/ANSWER]
+        int aStart = body.IndexOf("[ANSWER]", StringComparison.OrdinalIgnoreCase);
+        int aEnd   = body.IndexOf("[/ANSWER]", StringComparison.OrdinalIgnoreCase);
+
+        string visible, answer;
+        if (aStart >= 0 && aEnd > aStart)
+        {
+            visible = body.Substring(0, aStart).Trim();
+            answer  = body.Substring(aStart + 8, aEnd - aStart - 8).Trim();
+        }
+        else
+        {
+            visible = body;
+            answer  = "";
+        }
+
+        exercises.Add((title, visible, answer));
+    }
+
+    // Helper: render a block of text as formatted HTML lines
+    // (returns a list of (kind, text) pairs — rendered inline in the view)
+}
+
+<style>
+    header, footer { display: none; }
+
+    .pe-card {
+        background: var(--sp-surface);
+        border: 1px solid var(--sp-border);
+        border-radius: 14px;
+        margin-bottom: 20px;
+        overflow: hidden;
+    }
+    .pe-card-header {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 14px 22px;
+        background: linear-gradient(135deg, #ede9fe 0%, #dbeafe 100%);
+        border-bottom: 1px solid #c4b5fd;
+        flex-wrap: wrap; gap: 8px;
+    }
+    .pe-card-title {
+        font-size: 15px; font-weight: 800; color: #4c1d95;
+        display: flex; align-items: center; gap: 8px;
+    }
+    .pe-card-num {
+        background: #7c3aed; color: #fff;
+        border-radius: 50%; width: 28px; height: 28px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 13px; font-weight: 800; flex-shrink: 0;
+    }
+    .pe-card-body { padding: 20px 24px; }
+
+    /* Scenario block */
+    .pe-scenario {
+        background: #fefce8; border: 1px solid #fde047;
+        border-radius: 10px; padding: 14px 18px;
+        margin-bottom: 18px;
+    }
+    .pe-scenario-lbl {
+        font-size: 11px; font-weight: 800; text-transform: uppercase;
+        letter-spacing: 0.5px; color: #854d0e; margin-bottom: 6px;
+    }
+    .pe-scenario p { font-size: 13px; line-height: 1.7; color: #713f12; margin: 0; }
+
+    /* Tasks block */
+    .pe-tasks { margin-bottom: 18px; }
+    .pe-tasks-lbl {
+        font-size: 11px; font-weight: 800; text-transform: uppercase;
+        letter-spacing: 0.5px; color: var(--sp-text-secondary); margin-bottom: 10px;
+    }
+    .pe-task-row {
+        display: flex; gap: 12px; align-items: flex-start;
+        padding: 10px 0; border-bottom: 1px solid var(--sp-border);
+        font-size: 13px; line-height: 1.6; color: var(--sp-text);
+    }
+    .pe-task-row:last-child { border-bottom: none; }
+    .pe-task-num {
+        font-size: 12px; font-weight: 800; color: #7c3aed;
+        background: #ede9fe; border-radius: 50%;
+        width: 24px; height: 24px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Hint block */
+    .pe-hint {
+        background: var(--sp-bg); border: 1px solid var(--sp-border);
+        border-radius: 8px; padding: 10px 14px;
+        font-size: 13px; color: var(--sp-text-secondary);
+        margin-bottom: 18px; display: flex; gap: 8px; align-items: flex-start;
+    }
+    .pe-hint-icon { font-size: 16px; flex-shrink: 0; }
+
+    /* Show answer toggle */
+    .pe-reveal-btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: #fff; color: #475569;
+        border: 2px solid #e2e8f0; border-radius: 10px;
+        padding: 10px 20px; font-size: 13px; font-weight: 700;
+        cursor: pointer; transition: all 0.15s;
+        width: 100%; justify-content: center;
+    }
+    .pe-reveal-btn:hover { border-color: #7c3aed; color: #7c3aed; }
+    .pe-reveal-btn.revealed { border-color: #16a34a; color: #15803d; background: #f0fdf4; }
+
+    /* Answer box */
+    .pe-answer {
+        display: none;
+        margin-top: 14px;
+        background: #f0fdf4; border: 1px solid #86efac;
+        border-radius: 10px; padding: 16px 20px;
+    }
+    .pe-answer.shown { display: block; }
+    .pe-answer-lbl {
+        font-size: 11px; font-weight: 800; text-transform: uppercase;
+        letter-spacing: 0.5px; color: #166534; margin-bottom: 10px;
+        display: flex; align-items: center; gap: 6px;
+    }
+    .pe-answer p  { font-size: 13px; line-height: 1.75; color: #14532d; margin: 0 0 6px; }
+    .pe-answer li { font-size: 13px; line-height: 1.65; color: #14532d; margin-bottom: 4px; }
+    .pe-answer ol, .pe-answer ul { padding-left: 22px; margin: 0 0 6px; }
+    .pe-answer strong { color: #15803d; }
+
+    /* Action bar */
+    .pe-action-bar {
+        display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+        margin-top: 8px;
+    }
+    .pe-btn {
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 10px 20px; border-radius: 9px;
+        font-size: 14px; font-weight: 700;
+        border: none; cursor: pointer; text-decoration: none; transition: opacity 0.15s;
+    }
+    .pe-btn:hover { opacity: 0.87; text-decoration: none; }
+    .pe-btn.primary { background: #7c3aed; color: #fff; }
+    .pe-btn.ghost   { background: var(--sp-surface); color: var(--sp-text-secondary); border: 1px solid var(--sp-border); }
+    .pe-btn.back    { background: var(--sp-surface); color: var(--sp-text-secondary); border: 1px solid var(--sp-border); }
+
+    .pe-meta { font-size: 12px; color: var(--sp-text-secondary); margin-bottom: 20px; }
+</style>
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home"           asp-action="Index"        class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module"         asp-action="Index"        class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task"           asp-action="Index"        class="wire-nav-item active">Tasks</a>
+            <a asp-controller="StudySchedule"  asp-action="Index"        class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress"       asp-action="Index"        class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder"       asp-action="Index"        class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar"       asp-action="Index"        class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings"       asp-action="Index"        class="wire-nav-item">Settings</a>
+        </nav>
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>
+                Practice Exercise
+                @if (!string.IsNullOrEmpty(moduleName))
+                {
+                    <span class="task-topbar-module-tag">@moduleName</span>
+                }
+            </h2>
+        </div>
+
+        <div class="page-container" style="max-width:760px;">
+
+            @if (task != null)
+            {
+                <div style="background:var(--sp-surface); border:1px solid var(--sp-border); border-radius:12px; padding:14px 20px; margin-bottom:14px; display:flex; align-items:center; gap:10px;">
+                    <span style="font-size:18px;">🔧</span>
+                    <div>
+                        <div style="font-size:12px; color:var(--sp-text-secondary); font-weight:600; margin-bottom:1px;">Task</div>
+                        <div style="font-size:15px; font-weight:800; color:var(--sp-text);">@task.Title</div>
+                    </div>
+                </div>
+            }
+
+            <div class="pe-meta">
+                Generated @genAt.ToString("dd MMM yyyy, HH:mm") &nbsp;·&nbsp;
+                @exercises.Count exercise@(exercises.Count != 1 ? "s" : "") &nbsp;·&nbsp;
+                Click "Reveal Answer" to check your work after attempting each exercise.
+            </div>
+
+            @if (exercises.Count == 0)
+            {
+                <div style="background:#fef2f2; border:1px solid #fca5a5; color:#b91c1c; padding:16px 20px; border-radius:12px; font-size:14px;">
+                    The AI could not generate exercises for this material. Try regenerating below.
+                </div>
+            }
+
+            @for (int ei = 0; ei < exercises.Count; ei++)
+            {
+                var (exTitle, visible, answer) = exercises[ei];
+                string exId = "ex-" + ei;
+
+                <div class="pe-card">
+                    <div class="pe-card-header">
+                        <div class="pe-card-title">
+                            <span class="pe-card-num">@(ei + 1)</span>
+                            @exTitle
+                        </div>
+                    </div>
+                    <div class="pe-card-body">
+
+                        @{
+                            // Parse the visible part into sections
+                            string scenarioText = "";
+                            var taskLines = new List<(int Num, string Text)>();
+                            string hintText = "";
+
+                            string currentSection = "";
+                            var currentLines = new List<string>();
+
+                            void FlushSection()
+                            {
+                                if (currentSection == "scenario")
+                                    scenarioText = string.Join("\n", currentLines).Trim();
+                                else if (currentSection == "hint")
+                                    hintText = string.Join("\n", currentLines).Trim();
+                                currentLines.Clear();
+                            }
+
+                            foreach (var raw in visible.Split('\n'))
+                            {
+                                var ln = raw.TrimEnd('\r').Trim();
+                                if (ln.StartsWith("**Scenario", StringComparison.OrdinalIgnoreCase) || ln.StartsWith("**Scenario:**", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    FlushSection(); currentSection = "scenario";
+                                    // Inline content after the header
+                                    var inline = System.Text.RegularExpressions.Regex.Replace(ln, @"^\*\*Scenario[:\*]*\*?\*?\s*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+                                    if (!string.IsNullOrWhiteSpace(inline)) currentLines.Add(inline);
+                                }
+                                else if (ln.StartsWith("**Your Tasks", StringComparison.OrdinalIgnoreCase) || ln.StartsWith("**Tasks", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    FlushSection(); currentSection = "tasks";
+                                }
+                                else if (ln.StartsWith("**Hint", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    FlushSection(); currentSection = "hint";
+                                    var inline = System.Text.RegularExpressions.Regex.Replace(ln, @"^\*\*Hint[:\*]*\*?\*?\s*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+                                    if (!string.IsNullOrWhiteSpace(inline)) currentLines.Add(inline);
+                                }
+                                else if (currentSection == "tasks")
+                                {
+                                    var taskMatch = System.Text.RegularExpressions.Regex.Match(ln, @"^(\d+)\.\s+(.+)");
+                                    if (taskMatch.Success)
+                                        taskLines.Add((int.Parse(taskMatch.Groups[1].Value), taskMatch.Groups[2].Value.Trim()));
+                                    else if (!string.IsNullOrWhiteSpace(ln))
+                                        taskLines.Add((taskLines.Count + 1, ln.TrimStart('-', '*', ' ')));
+                                }
+                                else
+                                {
+                                    if (!string.IsNullOrWhiteSpace(ln)) currentLines.Add(ln);
+                                }
+                            }
+                            FlushSection();
+
+                            // If parsing failed, fall back to raw visible text
+                            bool parsedOk = !string.IsNullOrWhiteSpace(scenarioText) || taskLines.Any();
+                        }
+
+                        @if (parsedOk)
+                        {
+                            @if (!string.IsNullOrWhiteSpace(scenarioText))
+                            {
+                                <div class="pe-scenario">
+                                    <div class="pe-scenario-lbl">📋 Scenario</div>
+                                    @foreach (var sl in scenarioText.Split('\n'))
+                                    {
+                                        if (!string.IsNullOrWhiteSpace(sl))
+                                        {
+                                            <p>@sl.Trim()</p>
+                                        }
+                                    }
+                                </div>
+                            }
+
+                            @if (taskLines.Any())
+                            {
+                                <div class="pe-tasks">
+                                    <div class="pe-tasks-lbl">✏️ Your Tasks</div>
+                                    @foreach (var (tNum, tText) in taskLines)
+                                    {
+                                        <div class="pe-task-row">
+                                            <span class="pe-task-num">@tNum</span>
+                                            <span>@tText</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(hintText))
+                            {
+                                <div class="pe-hint">
+                                    <span class="pe-hint-icon">💡</span>
+                                    <span><strong>Hint:</strong> @hintText</span>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            @* Fallback: render raw text *@
+                            <div style="font-size:13px; line-height:1.75; color:var(--sp-text); white-space:pre-wrap; margin-bottom:16px;">@visible</div>
+                        }
+
+                        @* ── Reveal answer button ── *@
+                        @if (!string.IsNullOrWhiteSpace(answer))
+                        {
+                            <button type="button" class="pe-reveal-btn" id="revBtn-@exId"
+                                    onclick="toggleAnswer('@exId')">
+                                <span id="revIcon-@exId">👁</span>
+                                <span id="revText-@exId">Reveal Model Answer</span>
+                            </button>
+
+                            <div class="pe-answer" id="ansBox-@exId">
+                                <div class="pe-answer-lbl">✅ Model Answer</div>
+                                @foreach (var al in answer.Split('\n'))
+                                {
+                                    var aln = al.TrimEnd('\r').Trim();
+                                    if (string.IsNullOrWhiteSpace(aln)) { continue; }
+
+                                    // Strip markdown bold markers for clean rendering
+                                    aln = System.Text.RegularExpressions.Regex.Replace(aln, @"\*\*(.+?)\*\*", "$1");
+
+                                    if (aln.StartsWith("- "))
+                                    {
+                                        <ul><li>@aln.Substring(2)</li></ul>
+                                    }
+                                    else if (System.Text.RegularExpressions.Regex.IsMatch(aln, @"^\d+[\.\)]\s"))
+                                    {
+                                        int dot = aln.IndexOf(' ');
+                                        <div style="display:flex;gap:8px;margin-bottom:5px;font-size:13px;line-height:1.65;color:#14532d;">
+                                            <span style="font-weight:700;min-width:20px;">@aln.Substring(0, dot)</span>
+                                            <span>@aln.Substring(dot + 1)</span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <p>@aln</p>
+                                    }
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            @* ── Action bar ── *@
+            <div class="pe-action-bar" style="margin-bottom:32px;">
+                @if (task != null)
+                {
+                    <a asp-controller="Task" asp-action="Details" asp-route-id="@task.TaskItemId" class="pe-btn back">
+                        ← Back to Task
+                    </a>
+                    <form asp-controller="Task" asp-action="RegeneratePracticeExercise" method="post" style="margin:0;">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@task.TaskItemId" />
+                        <button type="submit" class="pe-btn ghost"
+                                onclick="this.disabled=true;this.innerHTML='⏳ Generating…';">
+                            ✨ Regenerate Exercises
+                        </button>
+                    </form>
+                }
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<script>
+(function () {
+    window.toggleAnswer = function (exId) {
+        var box  = document.getElementById('ansBox-' + exId);
+        var btn  = document.getElementById('revBtn-' + exId);
+        var icon = document.getElementById('revIcon-' + exId);
+        var txt  = document.getElementById('revText-' + exId);
+        if (!box) return;
+
+        var showing = box.classList.contains('shown');
+        box.classList.toggle('shown', !showing);
+        btn.classList.toggle('revealed', !showing);
+        if (!showing) {
+            icon.textContent = '🙈';
+            txt.textContent  = 'Hide Answer';
+            box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else {
+            icon.textContent = '👁';
+            txt.textContent  = 'Reveal Model Answer';
+        }
+    };
+}());
+</script>
