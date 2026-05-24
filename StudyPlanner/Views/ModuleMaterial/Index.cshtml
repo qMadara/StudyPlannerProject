@@ -67,6 +67,14 @@
             <a asp-controller="Calendar"       asp-action="Index"        class="wire-nav-item">Calendar Sync</a>
             <a asp-controller="Settings"       asp-action="Index"        class="wire-nav-item">Settings</a>
         </nav>
+
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
     </aside>
 
     <main class="wire-main">
@@ -76,7 +84,7 @@
                 <a asp-action="Upload" asp-route-moduleId="@module?.ModuleId" class="add-module-btn" style="text-decoration:none;">+ Add Material</a>
                 @if (Model.Any())
                 {
-                    <a asp-action="Analyze" asp-route-moduleId="@module?.ModuleId" class="generate-plan-btn" style="text-decoration:none;">Analyse &amp; Generate Tasks →</a>
+                    <a asp-action="Analyze" asp-route-moduleId="@module?.ModuleId" class="generate-plan-btn" style="text-decoration:none;" data-tour="generate-tasks">Analyse &amp; Generate Tasks →</a>
                 }
             </div>
         </div>

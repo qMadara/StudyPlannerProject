@@ -1,0 +1,52 @@
+@model List<StudyPlanner.Models.Reminder>
+@{
+    var today     = DateTime.Today;
+    var reminders = Model ?? new List<StudyPlanner.Models.Reminder>();
+}
+
+@if (reminders.Count == 0)
+{
+    <div class="reminder-empty-box">
+        <p>No reminders for this date.</p>
+    </div>
+}
+else
+{
+    @foreach (var reminder in reminders)
+    {
+        var isOverdue = reminder.ReminderDateTime.Date < today && !reminder.IsSent;
+        var isToday   = reminder.ReminderDateTime.Date == today && !reminder.IsSent;
+        var cardClass = reminder.IsSent ? "sent" : isOverdue ? "overdue" : isToday ? "today" : "upcoming";
+        var badgeText = reminder.IsSent ? "Sent" : isOverdue ? "Overdue" : isToday ? "Today" : "Upcoming";
+
+        <div class="reminder-item-card @cardClass">
+            <div class="reminder-item-top">
+                <div>
+                    <h4>Reminder for @(reminder.Task?.Title ?? "Unknown Task")</h4>
+                    <p>Reminder: @reminder.ReminderDateTime.ToString("dd MMM yyyy 'at' h:mm tt")</p>
+                </div>
+                <span class="reminder-badge @cardClass">@badgeText</span>
+            </div>
+            <div class="reminder-item-actions">
+                <a href="/Reminder/Edit/@reminder.ReminderId">Edit</a>
+                <a href="/Reminder/Delete/@reminder.ReminderId" style="color:#dc2626;">Delete</a>
+            </div>
+            <div class="reminder-mark-row">
+                @if (reminder.IsSent)
+                {
+                    <input type="checkbox" checked disabled />
+                    <span>Marked as sent</span>
+                }
+                else
+                {
+                    <form action="/Reminder/MarkSent" method="post" style="display:contents;">
+                        <input type="hidden" name="id" value="@reminder.ReminderId" />
+                        <input type="checkbox" onclick="this.form.submit()" style="cursor:pointer;" />
+                        <span style="cursor:pointer;"
+                              onclick="this.previousElementSibling.previousElementSibling.click()">Mark as Sent</span>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+}

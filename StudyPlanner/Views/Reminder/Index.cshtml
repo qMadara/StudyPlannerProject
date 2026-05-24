@@ -18,6 +18,14 @@
         .Where(r => r.ReminderDateTime.Date > today && !r.IsSent)
         .Take(4)
         .ToList();
+
+    var modules  = (List<StudyPlanner.Models.Module>)(ViewBag.Modules ?? new List<StudyPlanner.Models.Module>());
+    var selMod   = (int?)ViewBag.SelectedModule;
+    var selDate  = (string)(ViewBag.SelectedDateFilter ?? "");
+
+    // Used to seed the JS calendar state on page load
+    var calYear  = (int)(ViewBag.CalYear  ?? today.Year);
+    var calMonth = (int)(ViewBag.CalMonth ?? today.Month);
 }
 
 <style>
@@ -28,27 +36,97 @@
     body {
         margin-bottom: 0;
     }
+
+    /* Calendar navigation buttons — reset browser defaults first */
+    .cal-nav-btn {
+        border: none;
+        background: var(--sp-primary-bg, #ede9fe);
+        cursor: pointer;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        color: var(--sp-primary, #7c3aed);
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1;
+        transition: background 0.15s;
+    }
+    .cal-nav-btn:hover { background: var(--sp-primary, #7c3aed); color: #fff; }
+
+    /* Day cells — reset ALL browser button defaults, then add only special states */
+    .cal-day {
+        /* browser reset */
+        border: none;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        /* layout */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        font-size: 12px;
+        color: var(--sp-text, #374151);
+        aspect-ratio: 1;
+        transition: background 0.12s, color 0.12s;
+    }
+    .cal-day:hover                { background: #f3f4f6; color: var(--sp-primary, #7c3aed); }
+    .cal-day.today                { background: #fbbf24 !important; color: #fff !important; font-weight: 700; }
+    .cal-day.selected             { background: #7c3aed !important; color: #fff !important; font-weight: 700; box-shadow: 0 0 0 2px #c4b5fd; }
+    .cal-day.overdue              { background: #fee2e2 !important; color: #dc2626 !important; font-weight: 600; }
+    .cal-day.has-reminder         { background: #e5e7eb !important; color: #374151 !important; font-weight: 600; }
+    .cal-empty                    { pointer-events: none; }
+
+    /* ── Clickable reminder cards ── */
+    .reminder-item-card[data-href] {
+        cursor: pointer;
+        transition: box-shadow 0.18s, border-color 0.18s, transform 0.12s;
+    }
+    .reminder-item-card[data-href]:hover {
+        box-shadow: 0 4px 18px rgba(108, 92, 231, 0.14);
+        border-color: var(--sp-primary, #7c3aed);
+        transform: translateY(-1px);
+    }
 </style>
 
-<div class="reminder-wire-page">
+<div class="wire-dashboard">
 
-    <header class="reminder-wire-navbar">
-        <div class="reminder-wire-brand">StudyPlanner</div>
-
-        <nav class="reminder-wire-nav">
-            <a asp-controller="Home" asp-action="Index">Dashboard</a>
-            <a asp-controller="Module" asp-action="Index">Modules</a>
-            <a asp-controller="Task" asp-action="Index">Tasks</a>
-            <a asp-controller="StudySchedule" asp-action="Index">Schedule</a>
-            <a asp-controller="Progress" asp-action="Index">Progress</a>
-            <a asp-controller="Reminder" asp-action="Index" class="active">Reminders</a>
-            <a asp-controller="Settings" asp-action="Index">Settings</a>
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home"           asp-action="Index"        class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module"         asp-action="Index"        class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task"           asp-action="Index"        class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule"  asp-action="Index"        class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress"       asp-action="Index"        class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder"       asp-action="Index"        class="wire-nav-item active">Reminders</a>
+            <a asp-controller="Calendar"       asp-action="Index"        class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings"       asp-action="Index"        class="wire-nav-item">Settings</a>
         </nav>
-    </header>
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
 
-    <main class="reminder-wire-content">
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Reminders</h2>
+            <a asp-controller="Reminder" asp-action="Create" class="add-module-btn">+ Add Reminder</a>
+        </div>
 
-        <h1>Reminders</h1>
+        <div class="page-container">
 
         @if (TempData["Message"] != null)
         {
@@ -57,18 +135,34 @@
             </div>
         }
 
+        <form method="get" asp-controller="Reminder" asp-action="Index" id="reminderFilterForm" style="display:contents;">
         <div class="reminder-filter-box">
-            <a asp-controller="Reminder" asp-action="Create" class="reminder-add-btn">Add Reminder</a>
-
-            <select>
-                <option>All Modules</option>
+            <select name="moduleId" onchange="document.getElementById('reminderFilterForm').submit()">
+                <option value="">All Modules</option>
+                @foreach (var m in modules)
+                {
+                    <option value="@m.ModuleId" selected="@(selMod == m.ModuleId ? "selected" : null)">@m.ModuleName</option>
+                }
             </select>
 
-            <select>
-                <option>All Dates</option>
+            <select name="dateFilter" onchange="document.getElementById('reminderFilterForm').submit()">
+                <option value=""          selected="@(selDate == ""          ? "selected" : null)">All Dates</option>
+                <option value="Today"     selected="@(selDate == "Today"     ? "selected" : null)">Today</option>
+                <option value="Upcoming"  selected="@(selDate == "Upcoming"  ? "selected" : null)">Upcoming</option>
+                <option value="Overdue"   selected="@(selDate == "Overdue"   ? "selected" : null)">Overdue</option>
+                <option value="ThisWeek"  selected="@(selDate == "ThisWeek"  ? "selected" : null)">This Week</option>
+                <option value="ThisMonth" selected="@(selDate == "ThisMonth" ? "selected" : null)">This Month</option>
             </select>
 
-            <span>Showing @reminders.Count reminders</span>
+            <input type="hidden" name="calendarMonth" value="@calMonth" />
+            <input type="hidden" name="calendarYear"  value="@calYear" />
+            <span>Showing @reminders.Count reminder@(reminders.Count == 1 ? "" : "s")</span>
+        </div>
+        </form>
+
+        <div id="cal-date-banner" style="display:none;background:#ede9fe;border:1px solid #c4b5fd;border-radius:8px;padding:9px 14px;margin-bottom:14px;font-size:13px;color:#5b21b6;align-items:center;justify-content:space-between;">
+            <span>📅 Showing reminders for <strong id="cal-banner-date"></strong></span>
+            <button type="button" onclick="clearCalDate()" style="background:none;border:none;color:#7c3aed;font-weight:600;cursor:pointer;font-size:13px;padding:0;">✕ Clear</button>
         </div>
 
         <div class="reminder-main-grid">
@@ -93,11 +187,14 @@
                             var isToday = reminder.ReminderDateTime.Date == today && !reminder.IsSent;
                             var cardClass = reminder.IsSent ? "sent" : isOverdue ? "overdue" : isToday ? "today" : "upcoming";
                             var badgeText = reminder.IsSent ? "Sent" : isOverdue ? "Overdue" : isToday ? "Today" : "Upcoming";
+                            var cardHref  = reminder.Task != null
+                                ? Url.Action("Details", "Task", new { id = reminder.Task.TaskItemId })
+                                : Url.Action("Edit", "Reminder", new { id = reminder.ReminderId });
 
-                            <div class="reminder-item-card @cardClass">
+                            <div class="reminder-item-card @cardClass" data-href="@cardHref">
                                 <div class="reminder-item-top">
                                     <div>
-                                        <h4>Reminder for Task @reminder.TaskId</h4>
+                                        <h4>Reminder for @(reminder.Task?.Title ?? "Unknown Task")</h4>
                                         <p>Reminder: @reminder.ReminderDateTime.ToString("dd MMM yyyy 'at' h:mm tt")</p>
                                     </div>
 
@@ -145,7 +242,7 @@
                             @foreach (var reminder in todaysReminders.Take(2))
                             {
                                 <div class="side-reminder-item">
-                                    <strong>Reminder for Task @reminder.TaskId</strong>
+                                    <strong>@(reminder.Task?.Title ?? "Unknown Task")</strong>
                                     <span>@reminder.ReminderDateTime.ToString("h:mm tt")</span>
                                 </div>
                             }
@@ -168,7 +265,7 @@
                             @foreach (var reminder in overdueReminders.Take(2))
                             {
                                 <div class="side-reminder-item">
-                                    <strong>Reminder for Task @reminder.TaskId</strong>
+                                    <strong>@(reminder.Task?.Title ?? "Unknown Task")</strong>
                                     <span class="danger">Due: @reminder.ReminderDateTime.ToString("dd MMM, h:mm tt")</span>
                                 </div>
                             }
@@ -191,7 +288,7 @@
                             @foreach (var reminder in upcomingReminders)
                             {
                                 <div class="side-reminder-item">
-                                    <strong>Reminder for Task @reminder.TaskId</strong>
+                                    <strong>@(reminder.Task?.Title ?? "Unknown Task")</strong>
                                     <span>@reminder.ReminderDateTime.ToString("dd MMM, h:mm tt")</span>
                                 </div>
                             }
@@ -199,32 +296,8 @@
                     </div>
                 </div>
 
-                <div class="reminder-calendar-card">
-                    <h3>@DateTime.Now.ToString("MMMM yyyy")</h3>
-
-                    <div class="mini-calendar-grid">
-                        <strong>S</strong>
-                        <strong>M</strong>
-                        <strong>T</strong>
-                        <strong>W</strong>
-                        <strong>T</strong>
-                        <strong>F</strong>
-                        <strong>S</strong>
-
-                        @for (int i = 1; i <= 30; i++)
-                        {
-                            var hasReminder = reminders.Any(r => r.ReminderDateTime.Day == i && r.ReminderDateTime.Month == DateTime.Now.Month);
-                            var isTodayNumber = i == DateTime.Now.Day;
-
-                            <span class="@(isTodayNumber ? "today" : hasReminder ? "has-reminder" : "")">@i</span>
-                        }
-                    </div>
-
-                    <div class="calendar-legend">
-                        <span><i class="today"></i> Today</span>
-                        <span><i class="overdue"></i> Overdue</span>
-                        <span><i class="has-reminder"></i> Has reminder</span>
-                    </div>
+                <div class="reminder-calendar-card" id="cal-card-wrapper">
+                    @await Html.PartialAsync("_CalendarPartial")
                 </div>
 
             </aside>
@@ -236,5 +309,156 @@
             <a asp-controller="Calendar" asp-action="Index" class="reminder-dark-btn">View Calendar</a>
         </div>
 
+        </div><!-- /page-container -->
     </main>
 </div>
+
+<script>
+    // ── State (seeded from server on page load) ──────────────────────────────
+    var calCurrentMonth = @calMonth;
+    var calCurrentYear  = @calYear;
+    var calSelectedDate = null;
+    var calModuleId     = '@(selMod?.ToString() ?? "")';
+
+    // Cache the full reminder list HTML so we can restore it after a date filter is cleared
+    var originalListHtml = document.querySelector('.reminder-list-body').innerHTML;
+
+    // ── Calendar navigation ──────────────────────────────────────────────────
+
+    function calNav(direction) {
+        var d = new Date(calCurrentYear, calCurrentMonth - 1 + direction, 1);
+        calCurrentMonth = d.getMonth() + 1;
+        calCurrentYear  = d.getFullYear();
+        loadCalendar();
+    }
+
+    function calNavToToday() {
+        var d = new Date();
+        calCurrentMonth = d.getMonth() + 1;
+        calCurrentYear  = d.getFullYear();
+        loadCalendar();
+    }
+
+    function loadCalendar() {
+        // Keep the URL in sync so the filter form submission preserves the month
+        try {
+            var u = new URL(window.location.href);
+            u.searchParams.set('calendarMonth', calCurrentMonth);
+            u.searchParams.set('calendarYear',  calCurrentYear);
+            history.replaceState(null, '', u.toString());
+            var mIn = document.querySelector('input[name="calendarMonth"]');
+            var yIn = document.querySelector('input[name="calendarYear"]');
+            if (mIn) mIn.value = calCurrentMonth;
+            if (yIn) yIn.value = calCurrentYear;
+        } catch(e) {}
+
+        var url = '/Reminder/GetCalendarMonth?month=' + calCurrentMonth + '&year=' + calCurrentYear;
+        if (calSelectedDate) url += '&selectedDate=' + encodeURIComponent(calSelectedDate);
+
+        fetch(url)
+            .then(function(r) { return r.text(); })
+            .then(function(html) {
+                document.getElementById('cal-card-wrapper').innerHTML = html;
+            })
+            .catch(function() {});
+    }
+
+    // ── Date selection ───────────────────────────────────────────────────────
+
+    function selectCalDay(dateStr, isAlreadySelected) {
+        if (isAlreadySelected) {
+            calSelectedDate = null;
+            hideDateBanner();
+            loadCalendar();
+            restoreOriginalList();
+        } else {
+            calSelectedDate = dateStr;
+            showDateBanner(dateStr);
+            loadCalendar();
+            loadRemindersByDate(dateStr);
+        }
+    }
+
+    function clearCalDate() {
+        calSelectedDate = null;
+        hideDateBanner();
+        loadCalendar();
+        restoreOriginalList();
+    }
+
+    function loadRemindersByDate(dateStr) {
+        var listBody = document.querySelector('.reminder-list-body');
+        if (!listBody) return;
+        listBody.style.opacity = '0.5';
+
+        var url = '/Reminder/GetRemindersByDate?date=' + encodeURIComponent(dateStr);
+        if (calModuleId) url += '&moduleId=' + encodeURIComponent(calModuleId);
+
+        fetch(url)
+            .then(function(r) { return r.text(); })
+            .then(function(html) {
+                listBody.innerHTML   = html;
+                listBody.style.opacity = '1';
+            })
+            .catch(function() { listBody.style.opacity = '1'; });
+    }
+
+    function restoreOriginalList() {
+        var listBody = document.querySelector('.reminder-list-body');
+        if (listBody) {
+            listBody.innerHTML     = originalListHtml;
+            listBody.style.opacity = '1';
+        }
+    }
+
+    // ── Banner helpers ───────────────────────────────────────────────────────
+
+    function showDateBanner(dateStr) {
+        var banner = document.getElementById('cal-date-banner');
+        if (!banner) return;
+        var parts  = dateStr.split('-');
+        var d      = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+        var label  = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        document.getElementById('cal-banner-date').textContent = label;
+        banner.style.display = 'flex';
+    }
+
+    function hideDateBanner() {
+        var banner = document.getElementById('cal-date-banner');
+        if (banner) banner.style.display = 'none';
+    }
+
+    // ── Clickable reminder cards ──────────────────────────────────────────────
+    // Cards that were loaded on page load (originalListHtml) get wired here.
+    // Cards injected by AJAX (date filter / restore) are handled via event delegation below.
+    function wireCardClicks(root) {
+        (root || document).querySelectorAll('.reminder-item-card[data-href]').forEach(function (card) {
+            card.addEventListener('click', function (e) {
+                // Ignore clicks on links, buttons, inputs, labels, and forms (Edit/Delete/Mark as Sent)
+                if (e.target.closest('a, button, input, label, form')) return;
+                window.location.href = card.dataset.href;
+            });
+        });
+    }
+    wireCardClicks();
+
+    // Re-wire after AJAX updates (date filter loads new cards without data-href click listeners)
+    var _origLoadRemindersByDate = loadRemindersByDate;
+    loadRemindersByDate = function (dateStr) {
+        _origLoadRemindersByDate(dateStr);
+        var listBody = document.querySelector('.reminder-list-body');
+        if (listBody) {
+            // Wait for fetch to complete then re-wire (observer watches for DOM changes)
+            var obs = new MutationObserver(function () {
+                obs.disconnect();
+                wireCardClicks(listBody);
+            });
+            obs.observe(listBody, { childList: true, subtree: true });
+        }
+    };
+    var _origRestoreOriginalList = restoreOriginalList;
+    restoreOriginalList = function () {
+        _origRestoreOriginalList();
+        wireCardClicks(document.querySelector('.reminder-list-body'));
+    };
+</script>

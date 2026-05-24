@@ -7,51 +7,72 @@
 
 <style>
     header, footer { display: none; }
-    body { margin-bottom: 0; }
 </style>
 
-<div class="reminder-wire-page">
-    <header class="reminder-wire-navbar">
-        <div class="reminder-wire-brand">StudyPlanner</div>
-        <nav class="reminder-wire-nav">
-            <a asp-controller="Home" asp-action="Index">Dashboard</a>
-            <a asp-controller="Module" asp-action="Index">Modules</a>
-            <a asp-controller="Task" asp-action="Index">Tasks</a>
-            <a asp-controller="Reminder" asp-action="Index" class="active">Reminders</a>
-            <a asp-controller="Settings" asp-action="Index">Settings</a>
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item active">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
         </nav>
-    </header>
 
-    <main class="reminder-wire-content">
-        <h1>Edit Reminder</h1>
-        <p class="ai-plan-subtext">Editing reminder for: <strong>@taskTitle</strong></p>
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
 
-        <section class="ai-plan-summary-card" style="max-width:520px;">
-            <form asp-action="Edit" method="post">
-                <input type="hidden" asp-for="ReminderId" />
-                <input type="hidden" asp-for="TaskId" />
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Edit Reminder</h2>
+        </div>
 
-                <div style="margin-bottom:18px;">
-                    <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--sp-text-secondary);">
-                        Reminder Date &amp; Time
-                    </label>
-                    <input asp-for="ReminderDateTime"
-                           type="datetime-local"
-                           style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;background:#fff;" />
-                </div>
+        <div class="page-container">
+            <p style="margin:0 0 16px; color:var(--sp-text-secondary);">
+                Editing reminder for: <strong>@taskTitle</strong>
+            </p>
 
-                <div style="margin-bottom:24px;display:flex;align-items:center;gap:10px;">
-                    <input asp-for="IsSent" type="checkbox" style="width:18px;height:18px;cursor:pointer;accent-color:var(--sp-primary);" />
-                    <label asp-for="IsSent" style="font-size:14px;cursor:pointer;">Mark as Sent</label>
-                </div>
+            <section class="ai-plan-summary-card" style="max-width:520px;">
+                <form asp-action="Edit" method="post">
+                    <input type="hidden" asp-for="ReminderId" />
+                    <input type="hidden" asp-for="TaskId" />
 
-                <div style="display:flex;gap:12px;">
-                    <button type="submit" class="ai-plan-dark-btn" style="border:none;cursor:pointer;">
-                        Save Changes
-                    </button>
-                    <a asp-action="Index" class="ai-plan-light-btn">Cancel</a>
-                </div>
-            </form>
-        </section>
+                    <div style="margin-bottom:18px;">
+                        <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--sp-text-secondary);">
+                            Reminder Date &amp; Time
+                        </label>
+                        <input asp-for="ReminderDateTime"
+                               type="datetime-local"
+                               style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;background:#fff;" />
+                    </div>
+
+                    <div style="margin-bottom:24px;display:flex;align-items:center;gap:10px;">
+                        <input asp-for="IsSent" type="checkbox" style="width:18px;height:18px;cursor:pointer;accent-color:var(--sp-primary);" />
+                        <label asp-for="IsSent" style="font-size:14px;cursor:pointer;">Mark as Sent</label>
+                    </div>
+
+                    <div style="display:flex;gap:12px;">
+                        <button type="submit" class="ai-plan-dark-btn" style="border:none;cursor:pointer;">
+                            Save Changes
+                        </button>
+                        <a asp-action="Index" class="ai-plan-light-btn">Cancel</a>
+                    </div>
+                </form>
+            </section>
+        </div>
     </main>
 </div>

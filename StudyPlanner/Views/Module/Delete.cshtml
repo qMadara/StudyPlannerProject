@@ -27,8 +27,8 @@
         <div class="wire-profile-box">
             <div class="wire-profile-avatar"></div>
             <div>
-                <div class="wire-profile-name">Student Name</div>
-                <div class="wire-profile-link">student@email.com</div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
             </div>
         </div>
     </aside>

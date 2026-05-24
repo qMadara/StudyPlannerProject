@@ -79,15 +79,24 @@ a:hover { color: var(--sp-primary-dark); }
   height: 100vh;
   position: sticky;
   top: 0;
-  overflow-y: auto;
   flex-shrink: 0;
   align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;            /* don't scroll the whole sidebar — only the nav */
 }
-/* thin scrollbar inside sidebar when nav is tall */
-.wire-sidebar::-webkit-scrollbar              { width: 3px; }
-.wire-sidebar::-webkit-scrollbar-track        { background: transparent; }
-.wire-sidebar::-webkit-scrollbar-thumb        { background: rgba(255,255,255,0.18); border-radius: 2px; }
-.wire-sidebar::-webkit-scrollbar-thumb:hover  { background: rgba(255,255,255,0.32); }
+.wire-logo-box    { flex-shrink: 0; }
+.wire-profile-box { flex-shrink: 0; margin-top: auto; }   /* always pinned to the bottom */
+.wire-nav {
+  flex: 1 1 auto;
+  min-height: 0;               /* allows the flex child to actually shrink and scroll */
+  overflow-y: auto;            /* only the nav scrolls when the viewport is short */
+}
+/* thin scrollbar inside the nav when it overflows */
+.wire-nav::-webkit-scrollbar              { width: 3px; }
+.wire-nav::-webkit-scrollbar-track        { background: transparent; }
+.wire-nav::-webkit-scrollbar-thumb        { background: rgba(255,255,255,0.18); border-radius: 2px; }
+.wire-nav::-webkit-scrollbar-thumb:hover  { background: rgba(255,255,255,0.32); }
 .wire-main { background: transparent; min-height: 100vh; }
 .wire-topbar {
   background: rgba(255,255,255,0.7);
@@ -337,7 +346,7 @@ a:hover { color: var(--sp-primary-dark); }
 .landing-final-cta { background: var(--sp-surface); }
 
 /* ===== Auth Pages ===== */
-.auth-page { background: transparent; }
+.auth-page { background: transparent; min-height: 100vh; }
 .auth-left {
   background: linear-gradient(135deg, var(--sp-sidebar-bg) 0%, #312e81 50%, var(--sp-primary) 100%);
   border-radius: 0 32px 32px 0;
@@ -452,6 +461,22 @@ a:hover { color: var(--sp-primary-dark); }
   background: rgba(255,255,255,0.85) !important;
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--sp-border) !important;
+}
+
+/* Brand logo + text alignment for all page navbars */
+.schedule-wire-brand, .progress-wire-brand, .reminder-wire-brand,
+.settings-wire-brand, .calendar-wire-brand, .ai-plan-wire-brand {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  text-decoration: none !important;
+  color: #111827 !important;
+}
+.schedule-wire-brand img, .progress-wire-brand img, .reminder-wire-brand img,
+.settings-wire-brand img, .calendar-wire-brand img, .ai-plan-wire-brand img {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
 }
 
 /* ===== Section headers ===== */
@@ -631,7 +656,15 @@ body:has(.ai-plan-wire-page) > .container {
   margin: 0;
 }
 
-body:has(.wire-dashboard) { margin-bottom: 0; }
+/* Strip Bootstrap pb-3 (padding-bottom: 1rem) from the <main> wrapper inside the container.
+   Without this, the 16px gap below the flex container causes the sticky sidebar to un-stick
+   before the user reaches the true bottom, showing a sliver of page background. */
+body:has(.wire-dashboard) > .container > main {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+body:has(.wire-dashboard) { margin-bottom: 0 !important; }
 body:has(.landing-page) { margin-bottom: 0; }
 body:has(.auth-page) { margin-bottom: 0; }
 
@@ -1285,14 +1318,107 @@ html[data-theme="dark"] .view-btn.active {
   border-color: var(--sp-primary) !important;
 }
 
-/* ── Mobile: undo sticky sidebar so it stacks vertically ── */
-@media (max-width: 800px) {
-  .wire-sidebar {
-    height: auto;
-    position: relative;
-    top: auto;
-    overflow-y: visible;
-    width: 100%;
+/* ===== Reminders page — Dark Mode fixes ===== */
+html[data-theme="dark"] .today-card h3 {
+  background: var(--sp-primary-bg) !important;
+  color: #c4b5fd !important;
+  border-bottom-color: var(--sp-border) !important;
+}
+html[data-theme="dark"] .overdue-card h3 {
+  background: rgba(239, 68, 68, 0.12) !important;
+  color: #fca5a5 !important;
+  border-bottom-color: rgba(239, 68, 68, 0.25) !important;
+}
+html[data-theme="dark"] .reminder-item-card.today {
+  background: var(--sp-surface) !important;
+  border-left-color: #7c3aed !important;
+}
+html[data-theme="dark"] .reminder-item-card.overdue {
+  background: var(--sp-surface) !important;
+  border-left-color: #ef4444 !important;
+}
+html[data-theme="dark"] .reminder-item-card h4 { color: var(--sp-text) !important; }
+html[data-theme="dark"] .reminder-item-card p { color: var(--sp-text-secondary) !important; }
+html[data-theme="dark"] .reminder-item-actions a { color: var(--sp-primary) !important; }
+html[data-theme="dark"] .reminder-item-actions a:hover { color: #c4b5fd !important; }
+html[data-theme="dark"] .reminder-mark-row {
+  border-top-color: var(--sp-border) !important;
+}
+html[data-theme="dark"] .reminder-mark-row span,
+html[data-theme="dark"] .reminder-mark-row label { color: var(--sp-text-secondary) !important; }
+html[data-theme="dark"] .reminder-mark-row a,
+html[data-theme="dark"] .reminder-mark-row button { color: var(--sp-primary) !important; }
+html[data-theme="dark"] .side-reminder-item strong { color: var(--sp-text) !important; }
+html[data-theme="dark"] .side-reminder-item span { color: var(--sp-text-secondary) !important; }
+html[data-theme="dark"] .side-reminder-item { border-bottom-color: var(--sp-border) !important; }
+html[data-theme="dark"] .side-count { color: var(--sp-text-secondary) !important; }
+html[data-theme="dark"] .side-count.danger { color: #fca5a5 !important; }
+html[data-theme="dark"] .reminder-filter-box select {
+  background: var(--sp-surface) !important;
+  color: var(--sp-text) !important;
+  border-color: var(--sp-border) !important;
+}
+html[data-theme="dark"] .reminder-side-body p { color: var(--sp-text-secondary) !important; }
+
+/* ===== Compact Mode ===== */
+html[data-compact="true"] .wire-logo-box { padding: 14px 20px !important; }
+html[data-compact="true"] .wire-nav-item { padding: 8px 16px 8px 20px !important; font-size: 14px !important; }
+html[data-compact="true"] .wire-profile-box { padding: 12px 16px !important; }
+html[data-compact="true"] .wire-topbar { padding: 10px 20px !important; }
+html[data-compact="true"] .wire-topbar h2 { font-size: 18px !important; }
+html[data-compact="true"] .page-container { padding: 14px 20px 40px !important; }
+html[data-compact="true"] .wire-summary-cards { gap: 12px !important; }
+html[data-compact="true"] .wire-summary-card,
+html[data-compact="true"] .module-card-custom,
+html[data-compact="true"] .task-card-custom,
+html[data-compact="true"] .syllabus-card-custom { padding: 14px 16px !important; }
+html[data-compact="true"] .tasks-grid,
+html[data-compact="true"] .modules-grid { gap: 12px !important; }
+html[data-compact="true"] .wire-panel-header { padding: 12px 16px !important; }
+html[data-compact="true"] .progress-stat-card { padding: 12px 16px !important; }
+
+/* ===== Mobile Sidebar (Overlay) ===== */
+.wire-hamburger { display: none; }
+.wire-sidebar-overlay { display: none; }
+
+@media (max-width: 768px) {
+  .wire-hamburger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--sp-border);
+    border-radius: var(--sp-radius-xs);
+    background: var(--sp-surface);
+    cursor: pointer;
+    flex-shrink: 0;
   }
-  .wire-dashboard { align-items: stretch; }
+  .wire-hamburger svg { display: block; }
+
+  .wire-sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 199;
+    display: none;
+  }
+  body.wire-sidebar-open .wire-sidebar-overlay { display: block; }
+
+  .wire-sidebar {
+    position: fixed !important;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    height: 100vh !important;
+    width: 260px !important;
+    z-index: 200;
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(.4,0,.2,1);
+    overflow-y: auto;
+  }
+  body.wire-sidebar-open .wire-sidebar { transform: translateX(0); }
+
+  .wire-main { width: 100% !important; }
+  .wire-topbar { padding-left: 12px !important; padding-right: 12px !important; }
 }

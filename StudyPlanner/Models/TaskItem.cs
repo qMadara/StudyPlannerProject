@@ -27,5 +27,8 @@ namespace StudyPlanner.Models
         public int? ModuleMaterialId { get; set; }
 
         public DateTime CreatedAt { get; set; }
+
+        public string? GoogleCalendarEventId { get; set; }
+        public bool NeedsRescheduling { get; set; } = false;
     }
 }

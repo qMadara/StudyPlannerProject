@@ -22,15 +22,27 @@ namespace StudyPlanner.Controllers
 
     public class TaskController : AppController
     {
-        private readonly ApplicationDbContext _context;
-        private readonly IAIService           _aiService;
-        private readonly ISlideImageService   _slideImages;
+        private readonly ApplicationDbContext        _context;
+        private readonly IAIService                  _aiService;
+        private readonly ISlideImageService          _slideImages;
+        private readonly CalendarAvailabilityService _availabilityService;
+        private readonly GoogleCalendarService       _calendarService;
+        private readonly ILogger<TaskController>     _logger;
 
-        public TaskController(ApplicationDbContext context, IAIService aiService, ISlideImageService slideImages)
+        public TaskController(
+            ApplicationDbContext context,
+            IAIService aiService,
+            ISlideImageService slideImages,
+            CalendarAvailabilityService availabilityService,
+            GoogleCalendarService calendarService,
+            ILogger<TaskController> logger)
         {
-            _context     = context;
-            _aiService   = aiService;
-            _slideImages = slideImages;
+            _context             = context;
+            _aiService           = aiService;
+            _slideImages         = slideImages;
+            _availabilityService = availabilityService;
+            _calendarService     = calendarService;
+            _logger              = logger;
         }
 
         // ── List ─────────────────────────────────────────────────────────────
@@ -70,6 +82,8 @@ namespace StudyPlanner.Controllers
                 task.CreatedAt = DateTime.Now;
                 _context.Tasks.Add(task);
                 _context.SaveChanges();
+                var uid1 = CurrentUserId;
+                _ = Task.Run(async () => { try { await _availabilityService.DetectScheduleConflictsAsync(uid1); } catch { } });
                 return RedirectToAction("Index");
             }
 
@@ -98,22 +112,23 @@ namespace StudyPlanner.Controllers
 
             if (material == null)
             {
-                // Fallback: find a matching material in the same module by title similarity,
-                // or just take the first uploaded material for this module
+                // Only auto-link on a confirmed title match — never fall back to first-in-module
                 var moduleMaterials = _context.ModuleMaterials
                     .Where(m => m.ModuleId == task.ModuleId)
                     .ToList();
 
                 var cleanTitle = Regex.Replace(task.Title,
-                    @"^(Study:|Assignment:|Practice:|Review:)\s*", "", RegexOptions.IgnoreCase).Trim().ToLower();
+                    @"^(Study:|Assignment:|Practice:|Review:|Quiz:)\s*", "", RegexOptions.IgnoreCase).Trim().ToLower();
 
-                material = moduleMaterials
-                    .FirstOrDefault(m =>
-                        cleanTitle.Contains(m.Title.ToLower()) ||
-                        m.Title.ToLower().Contains(cleanTitle))
-                    ?? moduleMaterials.FirstOrDefault();
+                material = moduleMaterials.FirstOrDefault(m =>
+                {
+                    var matName = m.Title.ToLower()
+                        .Replace(".pptx", "").Replace(".pdf", "").Replace(".docx", "")
+                        .Replace(".xlsx", "").Replace(".txt", "").Trim();
+                    return cleanTitle.Contains(matName) || matName.Contains(cleanTitle);
+                });
 
-                // Auto-link so the quiz works next time too
+                // Auto-link only when there is a genuine title match
                 if (material != null)
                 {
                     task.ModuleMaterialId = material.MaterialId;
@@ -294,12 +309,16 @@ namespace StudyPlanner.Controllers
         }
 
         [HttpPost]
-        public IActionResult Edit(TaskItem task)
+        public async Task<IActionResult> Edit(TaskItem task)
         {
             if (ModelState.IsValid)
             {
                 var existing = _context.Tasks.FirstOrDefault(t => t.TaskItemId == task.TaskItemId && t.UserId == CurrentUserId);
                 if (existing == null) return NotFound();
+
+                var oldDueDate     = existing.DueDate.Date;
+                var newDueDate     = task.DueDate.Date;
+                var dueDateChanged = newDueDate != oldDueDate;
 
                 existing.Title       = task.Title;
                 existing.Description = task.Description;
@@ -309,11 +328,49 @@ namespace StudyPlanner.Controllers
                 existing.ModuleId    = task.ModuleId;
                 _context.SaveChanges();
 
+                if (dueDateChanged)
+                {
+                    // Recalculate linked reminders: one day before the new due date, same time-of-day
+                    var newDueDateUtc   = DateTime.SpecifyKind(newDueDate, DateTimeKind.Utc);
+                    var linkedReminders = _context.Reminders
+                        .Where(r => r.TaskId == task.TaskItemId)
+                        .ToList();
+                    foreach (var r in linkedReminders)
+                        r.ReminderDateTime = TaskReminderDate(newDueDateUtc, r.ReminderDateTime);
+                    if (linkedReminders.Any())
+                        _context.SaveChanges();
+
+                    // Push task + reminder(s) to Google Calendar — awaited directly so the
+                    // scoped DbContext is still alive (fire-and-forget would cause disposal errors)
+                    var isConnected = await _calendarService.IsConnectedAsync(CurrentUserId);
+                    if (isConnected)
+                    {
+                        try { await _calendarService.SyncTaskWithRemindersAsync(CurrentUserId, task.TaskItemId); }
+                        catch { /* best-effort: GCal failure should not block the save */ }
+                    }
+                }
+
+                // Refresh conflict records — also awaited to avoid scope disposal
+                try { await _availabilityService.DetectScheduleConflictsAsync(CurrentUserId); }
+                catch { }
+
                 return RedirectToAction("Details", new { id = task.TaskItemId });
             }
 
             ViewBag.Modules = _context.Modules.Where(m => m.UserId == CurrentUserId).ToList();
             return View(task);
+        }
+
+        // Rule: reminder = one day before the new task date, at the same time-of-day.
+        // If the stored reminder has no specific time (midnight), default to 9 AM.
+        // No past-date adjustments — the date must always be exactly NewTaskDate - 1 day.
+        private static DateTime TaskReminderDate(DateTime newTaskDateUtc, DateTime oldReminderDateTime)
+        {
+            var originalTime = oldReminderDateTime.TimeOfDay == TimeSpan.Zero
+                ? TimeSpan.FromHours(9)
+                : oldReminderDateTime.TimeOfDay;
+            var reminderDay = newTaskDateUtc.Date.AddDays(-1);
+            return DateTime.SpecifyKind(reminderDay.Add(originalTime), DateTimeKind.Utc);
         }
 
         // ── Delete ───────────────────────────────────────────────────────────
@@ -418,35 +475,176 @@ namespace StudyPlanner.Controllers
             var task = _context.Tasks.FirstOrDefault(t => t.TaskItemId == id && t.UserId == CurrentUserId);
             if (task == null) return NotFound();
 
+            _logger.LogInformation("[Quiz] TakeQuiz — TaskItemId={Id}, Title={Title}, LinkedMaterialId={MatId}",
+                id, task.Title, task.ModuleMaterialId?.ToString() ?? "null");
+
             var questions = _context.TaskQuizQuestions.Where(q => q.TaskItemId == id).ToList();
 
             if (questions.Count == 0)
             {
-                // Build quiz content: prefer linked material text, fall back to module material, then description
-                string quizContent = task.Description;
-
+                string quizContent = task.Description ?? "";
                 StudyPlanner.Models.ModuleMaterial? mat = null;
-                if (task.ModuleMaterialId.HasValue)
-                    mat = _context.ModuleMaterials.FirstOrDefault(m => m.MaterialId == task.ModuleMaterialId.Value);
 
+                // Step 1: use the explicitly linked material — never fall back to first-in-module
+                if (task.ModuleMaterialId.HasValue)
+                {
+                    mat = _context.ModuleMaterials
+                        .FirstOrDefault(m => m.MaterialId == task.ModuleMaterialId.Value);
+                    _logger.LogInformation("[Quiz] Linked material: Id={MatId}, Title={Title}",
+                        mat?.MaterialId.ToString() ?? "null", mat?.Title ?? "NOT FOUND");
+                }
+
+                // Step 2: if no link, try title-matching only — no FirstOrDefault() fallback
                 if (mat == null)
-                    mat = _context.ModuleMaterials.Where(m => m.ModuleId == task.ModuleId).FirstOrDefault();
+                {
+                    var cleanTitle = Regex.Replace(task.Title,
+                        @"^(Study:|Assignment:|Practice:|Review:|Quiz:)\s*", "", RegexOptions.IgnoreCase)
+                        .Trim().ToLower();
+
+                    var moduleMaterials = _context.ModuleMaterials
+                        .Where(m => m.ModuleId == task.ModuleId)
+                        .ToList();
+
+                    mat = moduleMaterials.FirstOrDefault(m =>
+                    {
+                        var matName = m.Title.ToLower()
+                            .Replace(".pptx", "").Replace(".pdf", "").Replace(".docx", "")
+                            .Replace(".xlsx", "").Replace(".txt", "").Trim();
+                        return cleanTitle.Contains(matName) || matName.Contains(cleanTitle);
+                    });
+
+                    if (mat != null)
+                    {
+                        _logger.LogInformation("[Quiz] Title-matched material: Id={MatId}, Title={Title}",
+                            mat.MaterialId, mat.Title);
+                        task.ModuleMaterialId = mat.MaterialId;
+                        _context.SaveChanges();
+                    }
+                    else
+                    {
+                        _logger.LogWarning("[Quiz] No material linked or title-matched for task {Id} ({Title}). " +
+                            "Using description ({Chars} chars).", id, task.Title, quizContent.Length);
+                    }
+                }
 
                 if (mat != null && !string.IsNullOrWhiteSpace(mat.RawText))
                 {
                     quizContent = mat.RawText.Length > 4000 ? mat.RawText.Substring(0, 4000) : mat.RawText;
-                    // Auto-link for future visits
-                    if (!task.ModuleMaterialId.HasValue)
-                    {
-                        task.ModuleMaterialId = mat.MaterialId;
-                        _context.SaveChanges();
-                    }
+                    _logger.LogInformation("[Quiz] Material '{FileName}': {Chars} chars extracted.",
+                        mat.FileName ?? mat.Title, quizContent.Length);
+                    _logger.LogInformation("[Quiz] Content first 1000 chars: {Preview}",
+                        quizContent.Length > 1000 ? quizContent.Substring(0, 1000) : quizContent);
+                }
+                else if (mat != null)
+                {
+                    _logger.LogWarning("[Quiz] Material '{Title}' (Id={Id}) found but RawText is empty — " +
+                        "text extraction may have failed at upload. Falling back to task description ({Chars} chars).",
+                        mat.Title, mat.MaterialId, quizContent.Length);
+                }
+                else
+                {
+                    _logger.LogWarning("[Quiz] No linked material — using task description ({Chars} chars).",
+                        quizContent.Length);
                 }
 
-                // GenerateQuizAsync never returns empty — it uses local fallback on AI failure
-                var generated = await _aiService.GenerateQuizAsync(task.Title, quizContent, 7);
+                // Validate content — refuse to call AI on truly empty content
+                if (quizContent.Length < 200)
+                {
+                    _logger.LogWarning("[Quiz] Content too short ({Chars} chars) — material text extraction likely failed.", quizContent.Length);
+                    ViewBag.Task          = task;
+                    ViewBag.ModuleName    = _context.Modules.FirstOrDefault(m => m.ModuleId == task.ModuleId)?.ModuleName;
+                    ViewBag.MaterialName  = mat?.Title;
+                    ViewBag.MaterialFound = mat != null;
+                    ViewBag.QuizError     = "Quiz unavailable because no readable text was extracted from this file. " +
+                                           "Please re-upload the material and ensure the file contains extractable text.";
+                    ViewBag.DebugContentLength  = quizContent.Length;
+                    ViewBag.DebugContentPreview = quizContent.Length > 500 ? quizContent.Substring(0, 500) : quizContent;
+                    ViewBag.DebugFailureStage   = $"Content too short: only {quizContent.Length} chars extracted from material";
+                    return View(new List<TaskQuizQuestion>());
+                }
 
-                foreach (var q in generated)
+                _logger.LogInformation("[Quiz] Sending {Chars} chars to AI.", quizContent.Length);
+                var generated = await _aiService.GenerateQuizAsync(task.Title, quizContent, 7);
+                _logger.LogInformation("[Quiz] AI call complete — {Count} raw questions returned.", generated.Count);
+
+                if (generated.Count == 0)
+                {
+                    _logger.LogWarning("[Quiz] AI returned 0 questions — API failure, safety block, or JSON parse error.");
+                    ViewBag.Task          = task;
+                    ViewBag.ModuleName    = _context.Modules.FirstOrDefault(m => m.ModuleId == task.ModuleId)?.ModuleName;
+                    ViewBag.MaterialName  = mat?.Title;
+                    ViewBag.MaterialFound = mat != null;
+                    ViewBag.QuizError     = "Quiz generation failed because the AI service is currently unavailable. Please try again later.";
+                    ViewBag.DebugContentLength      = quizContent.Length;
+                    ViewBag.DebugContentPreview     = quizContent.Length > 500 ? quizContent.Substring(0, 500) : quizContent;
+                    ViewBag.DebugQuestionsGenerated = 0;
+                    ViewBag.DebugQuestionsAccepted  = 0;
+                    ViewBag.DebugFailureStage       = "AI returned 0 questions (API failure, safety block, or JSON parse error)";
+                    return View(new List<TaskQuizQuestion>());
+                }
+
+                // Grounding validation — include material title so paraphrased domain terms still match
+                var materialLower = (quizContent + " " + (mat?.Title ?? "")).ToLower();
+                int rejectedCount = 0;
+                var groundedQuestions = generated
+                    .Where(q =>
+                    {
+                        bool grounded = IsGroundedInMaterial(
+                            q.Question + " " + q.OptionA + " " + q.OptionB + " " + q.OptionC + " " + q.OptionD + " " + q.Feedback,
+                            materialLower);
+                        if (!grounded)
+                        {
+                            rejectedCount++;
+                            _logger.LogWarning("[Quiz] Rejected (0 word overlap with material): {Question}", q.Question);
+                        }
+                        return grounded;
+                    })
+                    .ToList();
+
+                _logger.LogInformation("[Quiz] Grounding: {Total} generated, {Kept} passed, {Rejected} rejected.",
+                    generated.Count, groundedQuestions.Count, rejectedCount);
+
+                // Retry once if fewer than 5 passed
+                if (groundedQuestions.Count < 5)
+                {
+                    _logger.LogInformation("[Quiz] < 5 questions passed grounding — retrying AI call.");
+                    var retryGenerated = await _aiService.GenerateQuizAsync(task.Title, quizContent, 7);
+                    var seenTexts = new HashSet<string>(groundedQuestions.Select(q => q.Question), StringComparer.OrdinalIgnoreCase);
+                    foreach (var q in retryGenerated)
+                    {
+                        bool grounded = IsGroundedInMaterial(
+                            q.Question + " " + q.OptionA + " " + q.OptionB + " " + q.OptionC + " " + q.OptionD + " " + q.Feedback,
+                            materialLower);
+                        if (!grounded)
+                        {
+                            _logger.LogWarning("[Quiz][Retry] Rejected: {Question}", q.Question);
+                            continue;
+                        }
+                        if (seenTexts.Add(q.Question))
+                            groundedQuestions.Add(q);
+                        if (groundedQuestions.Count >= 7) break;
+                    }
+                    _logger.LogInformation("[Quiz] After retry: {Count} total.", groundedQuestions.Count);
+                }
+
+                if (groundedQuestions.Count == 0)
+                {
+                    _logger.LogWarning("[Quiz] All {Count} questions rejected — none had any word overlap with the material.",
+                        generated.Count);
+                    ViewBag.Task          = task;
+                    ViewBag.ModuleName    = _context.Modules.FirstOrDefault(m => m.ModuleId == task.ModuleId)?.ModuleName;
+                    ViewBag.MaterialName  = mat?.Title;
+                    ViewBag.MaterialFound = mat != null;
+                    ViewBag.QuizError     = "Quiz unavailable because all generated questions were rejected by validation.";
+                    ViewBag.DebugContentLength      = quizContent.Length;
+                    ViewBag.DebugContentPreview     = quizContent.Length > 500 ? quizContent.Substring(0, 500) : quizContent;
+                    ViewBag.DebugQuestionsGenerated = generated.Count;
+                    ViewBag.DebugQuestionsAccepted  = 0;
+                    ViewBag.DebugFailureStage       = $"All {generated.Count} AI questions had zero word overlap with extracted material text";
+                    return View(new List<TaskQuizQuestion>());
+                }
+
+                foreach (var q in groundedQuestions)
                 {
                     _context.TaskQuizQuestions.Add(new TaskQuizQuestion
                     {
@@ -464,8 +662,15 @@ namespace StudyPlanner.Controllers
                 questions = _context.TaskQuizQuestions.Where(q => q.TaskItemId == id).ToList();
             }
 
-            ViewBag.Task       = task;
-            ViewBag.ModuleName = _context.Modules.FirstOrDefault(m => m.ModuleId == task.ModuleId)?.ModuleName;
+            // Pass material name for display — read fresh in case it was just linked above
+            var linkedMat = task.ModuleMaterialId.HasValue
+                ? _context.ModuleMaterials.FirstOrDefault(m => m.MaterialId == task.ModuleMaterialId.Value)
+                : null;
+
+            ViewBag.Task          = task;
+            ViewBag.ModuleName    = _context.Modules.FirstOrDefault(m => m.ModuleId == task.ModuleId)?.ModuleName;
+            ViewBag.MaterialName  = linkedMat?.Title;
+            ViewBag.MaterialFound = linkedMat != null;
             return View(questions);
         }
 
@@ -473,10 +678,44 @@ namespace StudyPlanner.Controllers
         [HttpPost]
         public IActionResult RegenerateQuiz(int id)
         {
+            var task = _context.Tasks.FirstOrDefault(t => t.TaskItemId == id && t.UserId == CurrentUserId);
+            if (task != null)
+            {
+                // Clear the material link so TakeQuiz re-discovers the correct material via title matching.
+                // This fixes tasks that were previously auto-linked to the wrong material.
+                task.ModuleMaterialId = null;
+            }
             var existing = _context.TaskQuizQuestions.Where(q => q.TaskItemId == id).ToList();
             _context.TaskQuizQuestions.RemoveRange(existing);
             _context.SaveChanges();
             return RedirectToAction("TakeQuiz", new { id });
+        }
+
+        // ── Quiz: Grounding validation helpers ───────────────────────────────────
+        private static readonly HashSet<string> _stopWords = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "the","and","for","this","that","with","from","which","what","when","where","would",
+            "should","could","most","best","their","have","been","they","will","more","than",
+            "into","about","over","also","does","only","each","some","such","used","very",
+            "other","both","been","being","using","uses","used","after","before","during","while"
+        };
+
+        private static bool IsGroundedInMaterial(string questionText, string materialLower)
+        {
+            // Extract significant words (5+ chars, not stop words) from the question
+            var questionWords = Regex.Matches(questionText.ToLower(), @"\b[a-z]{5,}\b")
+                .Select(m => m.Value)
+                .Where(w => !_stopWords.Contains(w))
+                .Distinct()
+                .ToList();
+
+            if (questionWords.Count == 0) return false;
+
+            int matchCount = questionWords.Count(w => materialLower.Contains(w));
+            double ratio   = (double)matchCount / questionWords.Count;
+
+            // Accept if at least 1 significant word (5+ chars) appears in the material — allows paraphrasing
+            return matchCount >= 1;
         }
 
         // ── Quiz: Delete all attempts (so student can retest with new questions) ──

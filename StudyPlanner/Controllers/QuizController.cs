@@ -23,6 +23,8 @@ namespace StudyPlanner.Controllers
         {
             var topic = _context.SyllabusTopics.FirstOrDefault(t => t.SyllabusTopicId == topicId);
             if (topic == null) return NotFound();
+            if (!_context.Syllabi.Any(s => s.SyllabusId == topic.SyllabusId && s.UserId == CurrentUserId))
+                return Forbid();
 
             // Check if we already have questions for this topic
             var existingQuestions = _context.QuizQuestions
@@ -64,6 +66,8 @@ namespace StudyPlanner.Controllers
         {
             var topic = _context.SyllabusTopics.FirstOrDefault(t => t.SyllabusTopicId == topicId);
             if (topic == null) return NotFound();
+            if (!_context.Syllabi.Any(s => s.SyllabusId == topic.SyllabusId && s.UserId == CurrentUserId))
+                return Forbid();
 
             var questions = _context.QuizQuestions
                 .Where(q => q.SyllabusTopicId == topicId)
@@ -124,6 +128,11 @@ namespace StudyPlanner.Controllers
         [HttpPost]
         public IActionResult Regenerate(int topicId)
         {
+            var topic = _context.SyllabusTopics.FirstOrDefault(t => t.SyllabusTopicId == topicId);
+            if (topic == null) return NotFound();
+            if (!_context.Syllabi.Any(s => s.SyllabusId == topic.SyllabusId && s.UserId == CurrentUserId))
+                return Forbid();
+
             // Delete existing questions to force regeneration
             var existing = _context.QuizQuestions
                 .Where(q => q.SyllabusTopicId == topicId)

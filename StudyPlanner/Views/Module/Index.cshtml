@@ -42,7 +42,7 @@
         <div class="page-container">
             <div class="modules-top-row">
                 <input type="text" id="moduleSearch" class="module-search-box" placeholder="Search modules..." oninput="filterModules(this.value)" />
-                <a asp-controller="Module" asp-action="Create" class="add-module-btn">Add Module</a>
+                <a asp-controller="Module" asp-action="Create" class="add-module-btn" data-tour="add-module">Add Module</a>
             </div>
 
             @if (Model.Count == 0)

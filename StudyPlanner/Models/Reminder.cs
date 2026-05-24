@@ -11,5 +11,11 @@ namespace StudyPlanner.Models
         public DateTime ReminderDateTime { get; set; }
 
         public bool IsSent { get; set; }
+
+        public bool IsRead { get; set; } = false;
+
+        public string? GoogleCalendarEventId { get; set; }
+
+        public TaskItem? Task { get; set; }
     }
 }

@@ -1,127 +1,780 @@
 @{
-    ViewData["Title"] = "StudyPlanner";
+    ViewData["Title"] = "StudyPlanner — Plan smarter. Study better.";
+    Layout = null;
 }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StudyPlanner — Plan smarter. Study better.</title>
+    <meta name="description" content="StudyPlanner helps students organise modules, tasks, reminders, AI quizzes, and Google Calendar schedules in one place." />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="/images/logo.svg" />
+    <style>
+    /* ── Reset ─────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; color: #0f0a2e; background: #fff; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+    a { text-decoration: none; color: inherit; }
+    img { max-width: 100%; display: block; }
+    ul { list-style: none; }
 
-<div class="landing-page">
-    <header class="landing-header">
-        <div class="landing-brand">
-            <img src="/images/logo.svg" alt="StudyPlanner Logo" class="landing-logo" />
-            <span>StudyPlanner</span>
+    /* ── Tokens ─────────────────────────────────────────────────────── */
+    :root {
+        --lp: #6C5CE7;
+        --lp-d: #5a4bd1;
+        --lp-bg: #ede9fe;
+        --lp-bg2: #f5f3ff;
+        --lp-text: #0f0a2e;
+        --lp-sec: #64748b;
+        --lp-border: #e8e3fb;
+        --lp-r: 14px;
+        --lp-r-lg: 20px;
+        --lp-ease: 0.2s cubic-bezier(.4,0,.2,1);
+    }
+
+    /* ── Shared Utilities ───────────────────────────────────────────── */
+    .lp-tag {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+        color: var(--lp); background: var(--lp-bg);
+        padding: 5px 14px; border-radius: 100px; margin-bottom: 16px;
+    }
+    .lp-hd {
+        font-size: clamp(26px, 3.5vw, 44px); font-weight: 900;
+        letter-spacing: -1px; color: var(--lp-text); line-height: 1.15;
+        margin-bottom: 14px;
+    }
+    .lp-sub {
+        font-size: 17px; color: var(--lp-sec); line-height: 1.65; max-width: 580px;
+    }
+    .lp-center { text-align: center; }
+    .lp-center .lp-sub { margin: 0 auto; }
+
+    /* ── Buttons ────────────────────────────────────────────────────── */
+    .lp-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        padding: 12px 26px; border-radius: 10px; font-size: 14px; font-weight: 700;
+        cursor: pointer; transition: all var(--lp-ease); text-decoration: none;
+        border: 2px solid transparent; white-space: nowrap; font-family: inherit;
+    }
+    .lp-btn-lg { padding: 15px 34px; font-size: 16px; border-radius: 12px; }
+    .lp-btn-pri {
+        background: var(--lp); color: #fff;
+        box-shadow: 0 2px 16px rgba(108,92,231,0.32);
+    }
+    .lp-btn-pri:hover { background: var(--lp-d); box-shadow: 0 4px 24px rgba(108,92,231,0.44); transform: translateY(-1px); color: #fff; }
+    .lp-btn-ghost { background: transparent; color: var(--lp-text); border-color: transparent; }
+    .lp-btn-ghost:hover { background: var(--lp-bg); color: var(--lp); }
+    .lp-btn-outline { background: transparent; color: var(--lp); border-color: var(--lp); }
+    .lp-btn-outline:hover { background: var(--lp); color: #fff; }
+    .lp-btn-white { background: #fff; color: var(--lp); font-weight: 700; border-color: transparent; }
+    .lp-btn-white:hover { background: var(--lp-bg); color: var(--lp-d); }
+    .lp-btn-white-ol { background: transparent; color: #fff; border-color: rgba(255,255,255,0.55); }
+    .lp-btn-white-ol:hover { background: rgba(255,255,255,0.12); border-color: #fff; }
+
+    /* ── Nav ────────────────────────────────────────────────────────── */
+    .lp-nav {
+        position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 0 48px; height: 68px;
+        background: rgba(255,255,255,0.88);
+        backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        border-bottom: 1px solid rgba(108,92,231,0.1);
+        gap: 20px;
+    }
+    .lp-nav-brand {
+        display: flex; align-items: center; gap: 10px;
+        font-weight: 800; font-size: 19px; color: var(--lp-text); flex-shrink: 0;
+    }
+    .lp-nav-brand img { width: 32px; height: 32px; }
+    .lp-nav-links {
+        display: flex; align-items: center; gap: 2px; flex: 1; justify-content: center;
+    }
+    .lp-nav-links a {
+        padding: 7px 16px; font-size: 14px; font-weight: 500; color: var(--lp-sec);
+        border-radius: 8px; transition: color var(--lp-ease), background var(--lp-ease);
+    }
+    .lp-nav-links a:hover { color: var(--lp); background: var(--lp-bg); }
+    .lp-nav-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+    /* ── Hero ───────────────────────────────────────────────────────── */
+    .lp-hero-wrap {
+        min-height: 100vh;
+        display: flex; align-items: center;
+        padding: 120px 48px 80px;
+        max-width: 1240px; margin: 0 auto;
+        gap: 64px;
+    }
+    .lp-hero-text { flex: 1; min-width: 0; }
+    .lp-hero-h1 {
+        font-size: clamp(38px, 5.5vw, 68px); font-weight: 900;
+        line-height: 1.06; color: var(--lp-text);
+        letter-spacing: -2px; margin-bottom: 22px;
+    }
+    .lp-hero-h1 em { font-style: normal; color: var(--lp); }
+    .lp-hero-p {
+        font-size: 18px; color: var(--lp-sec); line-height: 1.7;
+        max-width: 500px; margin-bottom: 36px;
+    }
+    .lp-hero-btns { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 40px; }
+    .lp-hero-trust {
+        display: flex; align-items: center; gap: 22px; flex-wrap: wrap;
+        font-size: 13px; color: var(--lp-sec); font-weight: 500;
+    }
+    .lp-trust-item { display: flex; align-items: center; gap: 6px; }
+    .lp-trust-check {
+        width: 18px; height: 18px; border-radius: 50%;
+        background: #dcfce7; color: #16a34a;
+        display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    /* Hero Visual */
+    .lp-hero-visual {
+        flex: 1; min-width: 0; max-width: 460px;
+        position: relative; align-self: flex-start; margin-top: 20px;
+    }
+    .lp-hero-visual::before {
+        content: '';
+        position: absolute; width: 500px; height: 500px;
+        background: radial-gradient(ellipse, rgba(108,92,231,0.14) 0%, transparent 70%);
+        top: -80px; right: -100px; border-radius: 50%; pointer-events: none; z-index: -1;
+    }
+    .lp-mock {
+        background: #fff; border-radius: 24px;
+        box-shadow: 0 24px 72px rgba(108,92,231,0.22), 0 4px 20px rgba(0,0,0,0.06);
+        border: 1px solid var(--lp-border); overflow: hidden;
+    }
+    .lp-mock-bar {
+        background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+        padding: 14px 18px; display: flex; align-items: center; gap: 10px;
+    }
+    .lp-mock-dots { display: flex; gap: 5px; }
+    .lp-mock-dots span { width: 8px; height: 8px; border-radius: 50%; display: block; }
+    .lp-mock-dots span:nth-child(1) { background: #ef4444; }
+    .lp-mock-dots span:nth-child(2) { background: #f59e0b; }
+    .lp-mock-dots span:nth-child(3) { background: #10b981; }
+    .lp-mock-bar-title {
+        color: rgba(255,255,255,0.65); font-size: 12px; font-weight: 600;
+        flex: 1; text-align: center; letter-spacing: 0.3px;
+    }
+    .lp-mock-body { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+    .lp-mock-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+    .lp-mock-stat {
+        background: var(--lp-bg); border-radius: 12px;
+        padding: 12px 8px; text-align: center;
+    }
+    .lp-mock-sv { display: block; font-size: 22px; font-weight: 800; color: var(--lp); line-height: 1.2; }
+    .lp-mock-sl { display: block; font-size: 11px; color: var(--lp-sec); font-weight: 600; margin-top: 2px; }
+    .lp-mock-lbl {
+        font-size: 10px; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.6px; color: var(--lp-sec); margin-top: 2px;
+    }
+    .lp-mock-tasks { display: flex; flex-direction: column; gap: 6px; }
+    .lp-mock-task {
+        display: flex; align-items: center; gap: 9px;
+        padding: 9px 11px; border-radius: 10px;
+        background: var(--lp-bg2); border: 1px solid var(--lp-border);
+        font-size: 12px; font-weight: 500; color: var(--lp-text);
+    }
+    .lp-mock-task.done { opacity: 0.5; text-decoration: line-through; }
+    .lp-mock-chk {
+        width: 17px; height: 17px; border-radius: 50%; background: var(--lp);
+        display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #fff;
+    }
+    .lp-mock-circ {
+        width: 17px; height: 17px; border-radius: 50%;
+        border: 2px solid var(--lp-border); flex-shrink: 0;
+    }
+    .lp-mock-badge {
+        font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 100px; margin-left: auto; flex-shrink: 0;
+    }
+    .lp-mock-badge-r { background: #fee2e2; color: #dc2626; }
+    .lp-mock-badge-a { background: #fef3c7; color: #d97706; }
+    .lp-mock-badge-g { background: #dcfce7; color: #16a34a; }
+    .lp-mock-ai {
+        background: linear-gradient(135deg, #6C5CE7 0%, #8b5cf6 100%);
+        border-radius: 12px; padding: 12px 14px;
+        display: flex; align-items: flex-start; gap: 10px; color: #fff;
+    }
+    .lp-mock-ai-ic {
+        width: 28px; height: 28px; background: rgba(255,255,255,0.2);
+        border-radius: 8px; display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0; color: #c4b5fd;
+    }
+    .lp-mock-ai-hd { font-weight: 700; font-size: 11px; margin-bottom: 3px; opacity: 0.9; }
+    .lp-mock-ai-txt { font-size: 11px; line-height: 1.45; opacity: 0.8; }
+    .lp-mock-prog { background: var(--lp-bg2); border: 1px solid var(--lp-border); border-radius: 10px; padding: 10px 12px; }
+    .lp-mock-prog-row { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--lp-text); margin-bottom: 7px; }
+    .lp-mock-prog-bar { height: 5px; background: var(--lp-border); border-radius: 3px; overflow: hidden; }
+    .lp-mock-prog-fill { height: 100%; background: linear-gradient(90deg, var(--lp), #8b5cf6); border-radius: 3px; width: 72%; }
+    .lp-mock-cal-row {
+        display: flex; align-items: center; gap: 8px;
+        padding: 8px 11px; border-radius: 9px;
+        background: #dcfce7; border: 1px solid #86efac;
+        font-size: 11px; font-weight: 600; color: #166534;
+    }
+
+    /* ── Section Wrapper ────────────────────────────────────────────── */
+    .lp-section { padding: 96px 48px; max-width: 1240px; margin: 0 auto; }
+    .lp-section-full { padding: 96px 48px; }
+    .lp-section-full-inner { max-width: 1240px; margin: 0 auto; }
+
+    /* ── Features ───────────────────────────────────────────────────── */
+    .lp-features-outer { background: var(--lp-bg2); }
+    .lp-feat-grid {
+        display: grid; grid-template-columns: repeat(4,1fr); gap: 18px;
+        margin-top: 56px;
+    }
+    .lp-feat-card {
+        background: #fff; border: 1px solid var(--lp-border);
+        border-radius: var(--lp-r); padding: 26px 22px;
+        transition: box-shadow var(--lp-ease), transform var(--lp-ease);
+    }
+    .lp-feat-card:hover { box-shadow: 0 8px 32px rgba(108,92,231,0.14); transform: translateY(-3px); }
+    .lp-feat-ic {
+        width: 48px; height: 48px; border-radius: 14px;
+        background: var(--lp-bg); display: flex; align-items: center; justify-content: center;
+        color: var(--lp); margin-bottom: 16px; flex-shrink: 0;
+    }
+    .lp-feat-card h3 { font-size: 15px; font-weight: 700; color: var(--lp-text); margin-bottom: 8px; line-height: 1.3; }
+    .lp-feat-card p { font-size: 13px; color: var(--lp-sec); line-height: 1.6; }
+
+    /* ── AI Section ─────────────────────────────────────────────────── */
+    .lp-ai-outer { background: linear-gradient(140deg, #1a1740 0%, #2d2560 55%, #1e1b4b 100%); }
+    .lp-ai-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 20px; margin-top: 52px; }
+    .lp-ai-item {
+        display: flex; align-items: flex-start; gap: 16px;
+        padding: 24px; border-radius: var(--lp-r);
+        background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+        transition: background var(--lp-ease), border-color var(--lp-ease);
+    }
+    .lp-ai-item:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.18); }
+    .lp-ai-item-ic {
+        width: 46px; height: 46px; border-radius: 13px;
+        background: rgba(108,92,231,0.36); display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0; color: #c4b5fd;
+    }
+    .lp-ai-item h3 { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+    .lp-ai-item p { font-size: 13px; color: rgba(255,255,255,0.6); line-height: 1.6; }
+
+    /* ── Calendar Section ───────────────────────────────────────────── */
+    .lp-cal-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
+    .lp-cal-checks { display: flex; flex-direction: column; gap: 14px; margin-top: 30px; }
+    .lp-cal-check {
+        display: flex; align-items: flex-start; gap: 12px;
+        font-size: 15px; color: var(--lp-text); font-weight: 500; line-height: 1.5;
+    }
+    .lp-cal-ic {
+        width: 24px; height: 24px; border-radius: 50%;
+        background: #dcfce7; display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0; color: #16a34a; margin-top: 1px;
+    }
+    .lp-cal-card-wrap {
+        background: #fff; border: 1px solid var(--lp-border); border-radius: 22px;
+        padding: 24px; box-shadow: 0 16px 48px rgba(108,92,231,0.16);
+    }
+    .lp-cal-card-hd {
+        display: flex; align-items: center; gap: 9px;
+        font-size: 14px; font-weight: 700; color: var(--lp-text);
+        padding-bottom: 16px; border-bottom: 1px solid var(--lp-border); margin-bottom: 14px;
+        color: var(--lp-sec);
+    }
+    .lp-cal-event {
+        display: flex; align-items: center; gap: 10px;
+        padding: 10px 12px; border-radius: 10px; margin-bottom: 8px;
+        font-size: 13px; font-weight: 600;
+    }
+    .lp-cal-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .lp-cal-event-text { flex: 1; color: var(--lp-text); }
+    .lp-cal-event-time { font-size: 11px; color: var(--lp-sec); font-weight: 500; }
+    .lp-cal-ok {
+        display: flex; align-items: center; gap: 8px; margin-top: 14px;
+        padding: 10px 14px; background: #dcfce7; border-radius: 10px;
+        font-size: 12px; font-weight: 700; color: #166534;
+    }
+
+    /* ── Benefits ───────────────────────────────────────────────────── */
+    .lp-ben-outer { background: var(--lp-bg2); }
+    .lp-ben-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; margin-top: 56px; }
+    .lp-ben-card {
+        background: #fff; border: 1px solid var(--lp-border);
+        border-radius: var(--lp-r); padding: 28px 24px;
+        transition: box-shadow var(--lp-ease), transform var(--lp-ease);
+    }
+    .lp-ben-card:hover { box-shadow: 0 8px 32px rgba(108,92,231,0.12); transform: translateY(-2px); }
+    .lp-ben-num {
+        font-size: 40px; font-weight: 900; color: var(--lp);
+        opacity: 0.18; line-height: 1; margin-bottom: 12px; font-variant-numeric: tabular-nums;
+    }
+    .lp-ben-card h3 { font-size: 16px; font-weight: 700; color: var(--lp-text); margin-bottom: 8px; }
+    .lp-ben-card p { font-size: 14px; color: var(--lp-sec); line-height: 1.6; }
+
+    /* ── CTA ────────────────────────────────────────────────────────── */
+    .lp-cta-outer { background: linear-gradient(135deg, #6C5CE7 0%, #8b5cf6 55%, #7c3aed 100%); }
+    .lp-cta-inner { max-width: 680px; margin: 0 auto; padding: 100px 40px; text-align: center; }
+    .lp-cta-inner h2 {
+        font-size: clamp(28px, 4vw, 50px); font-weight: 900; color: #fff;
+        line-height: 1.12; letter-spacing: -1.5px; margin-bottom: 16px;
+    }
+    .lp-cta-inner p { font-size: 18px; color: rgba(255,255,255,0.78); margin-bottom: 40px; line-height: 1.6; }
+    .lp-cta-btns { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+
+    /* ── Footer ─────────────────────────────────────────────────────── */
+    .lp-footer {
+        background: #0a0820; padding: 48px;
+        display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    }
+    .lp-footer-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; color: #fff; }
+    .lp-footer-links { display: flex; gap: 28px; }
+    .lp-footer-links a { font-size: 13px; color: rgba(255,255,255,0.42); font-weight: 500; transition: color var(--lp-ease); }
+    .lp-footer-links a:hover { color: rgba(255,255,255,0.85); }
+    .lp-footer-copy { font-size: 13px; color: rgba(255,255,255,0.3); }
+
+    /* ── Responsive ─────────────────────────────────────────────────── */
+    @@media (max-width: 1024px) {
+        .lp-feat-grid { grid-template-columns: repeat(2,1fr); }
+        .lp-cal-layout { grid-template-columns: 1fr; gap: 40px; }
+        .lp-ben-grid { grid-template-columns: repeat(2,1fr); }
+    }
+    @@media (max-width: 768px) {
+        .lp-nav { padding: 0 20px; }
+        .lp-nav-links { display: none; }
+        .lp-hero-wrap { flex-direction: column; padding: 100px 24px 60px; gap: 40px; }
+        .lp-hero-visual { max-width: 100%; align-self: stretch; }
+        .lp-section { padding: 64px 24px; }
+        .lp-section-full { padding: 64px 24px; }
+        .lp-feat-grid { grid-template-columns: 1fr; }
+        .lp-ai-grid { grid-template-columns: 1fr; }
+        .lp-ben-grid { grid-template-columns: 1fr; }
+        .lp-footer { flex-direction: column; text-align: center; padding: 40px 24px; }
+        .lp-footer-links { flex-wrap: wrap; justify-content: center; }
+        .lp-cta-inner { padding: 64px 24px; }
+    }
+    </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     NAV
+════════════════════════════════════════════════════════════════════ -->
+<nav class="lp-nav">
+    <a href="/" class="lp-nav-brand">
+        <img src="/images/logo.svg" alt="StudyPlanner" />
+        StudyPlanner
+    </a>
+
+    <ul class="lp-nav-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#ai">AI Tools</a></li>
+        <li><a href="#calendar">Calendar Sync</a></li>
+        <li><a href="#benefits">About</a></li>
+    </ul>
+
+    <div class="lp-nav-actions">
+        <a href="/Account/Login" class="lp-btn lp-btn-ghost">Log In</a>
+        <a href="/Account/Register" class="lp-btn lp-btn-pri">Get Started</a>
+    </div>
+</nav>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     HERO
+════════════════════════════════════════════════════════════════════ -->
+<section class="lp-hero-wrap">
+    <div class="lp-hero-text">
+        <div class="lp-tag">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.3L12 17l-6.2 4.2 2.4-7.3L2 9.4h7.6z"/></svg>
+            AI-Powered Study Planner
         </div>
-
-        <nav class="landing-nav">
-            <a href="#features">Features</a>
-            <a href="#why">Why StudyPlanner</a>
-            <a asp-controller="Account" asp-action="Login">Log In</a>
-        </nav>
-    </header>
-
-    <section class="landing-hero">
-        <div class="landing-hero-content">
-            <h1>Plan Your Academic Success</h1>
-            <p>
-                Stay on top of modules, tasks, reminders, schedules, and progress
-                in one simple planner built for students.
-            </p>
-
-            <div class="landing-hero-buttons">
-                <a asp-controller="Account" asp-action="Register" class="landing-btn landing-btn-primary">Get Started</a>
-                <a asp-controller="Account" asp-action="Login" class="landing-btn landing-btn-secondary">Log In</a>
+        <h1 class="lp-hero-h1">
+            Plan smarter.<br>
+            Study better.<br>
+            <em>Never miss a deadline.</em>
+        </h1>
+        <p class="lp-hero-p">
+            StudyPlanner helps students organise modules, tasks, reminders, uploaded materials, AI quizzes, and Google Calendar schedules — all in one place.
+        </p>
+        <div class="lp-hero-btns">
+            <a href="/Account/Register" class="lp-btn lp-btn-pri lp-btn-lg">
+                Get Started — it's free
+            </a>
+            <a href="/Account/Login" class="lp-btn lp-btn-outline lp-btn-lg">Log In</a>
+        </div>
+        <div class="lp-hero-trust">
+            <div class="lp-trust-item">
+                <div class="lp-trust-check">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                AI quiz generation
+            </div>
+            <div class="lp-trust-item">
+                <div class="lp-trust-check">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                Google Calendar sync
+            </div>
+            <div class="lp-trust-item">
+                <div class="lp-trust-check">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                Free to use
             </div>
         </div>
+    </div>
 
-        <div class="landing-hero-preview">
-            <div class="landing-mini-top">Dashboard Preview</div>
-
-            <div class="landing-mini-cards">
-                <div class="landing-mini-card">
-                    <span>Modules</span>
-                    <strong>4</strong>
-                </div>
-                <div class="landing-mini-card">
-                    <span>Tasks</span>
-                    <strong>12</strong>
-                </div>
-                <div class="landing-mini-card">
-                    <span>Progress</span>
-                    <strong>78%</strong>
-                </div>
+    <!-- Mock UI Card -->
+    <div class="lp-hero-visual">
+        <div class="lp-mock">
+            <div class="lp-mock-bar">
+                <div class="lp-mock-dots"><span></span><span></span><span></span></div>
+                <span class="lp-mock-bar-title">StudyPlanner Dashboard</span>
             </div>
-
-            <div class="landing-mini-list">
-                <div class="landing-mini-item">Review chemistry notes</div>
-                <div class="landing-mini-item">Complete math problem set</div>
-                <div class="landing-mini-item">Check upcoming reminders</div>
+            <div class="lp-mock-body">
+                <!-- Stats -->
+                <div class="lp-mock-stats">
+                    <div class="lp-mock-stat">
+                        <span class="lp-mock-sv">4</span>
+                        <span class="lp-mock-sl">Modules</span>
+                    </div>
+                    <div class="lp-mock-stat">
+                        <span class="lp-mock-sv">12</span>
+                        <span class="lp-mock-sl">Tasks</span>
+                    </div>
+                    <div class="lp-mock-stat">
+                        <span class="lp-mock-sv">72%</span>
+                        <span class="lp-mock-sl">Progress</span>
+                    </div>
+                </div>
+                <!-- Tasks -->
+                <div class="lp-mock-lbl">Today's Tasks</div>
+                <div class="lp-mock-tasks">
+                    <div class="lp-mock-task done">
+                        <div class="lp-mock-chk">
+                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        Review chemistry lecture slides
+                        <span class="lp-mock-badge lp-mock-badge-g">Done</span>
+                    </div>
+                    <div class="lp-mock-task">
+                        <div class="lp-mock-circ"></div>
+                        Submit system design report
+                        <span class="lp-mock-badge lp-mock-badge-r">Due soon</span>
+                    </div>
+                    <div class="lp-mock-task">
+                        <div class="lp-mock-circ"></div>
+                        Complete methodology quiz
+                        <span class="lp-mock-badge lp-mock-badge-a">This week</span>
+                    </div>
+                </div>
+                <!-- AI Recommendation -->
+                <div class="lp-mock-ai">
+                    <div class="lp-mock-ai-ic">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7H3a7 7 0 0 1 7-7h1V5.73A2 2 0 0 1 10 4a2 2 0 0 1 2-2z"/><path d="M3 14v4a4 4 0 0 0 4 4h10a4 4 0 0 0 4-4v-4"/><circle cx="9" cy="17" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r="1" fill="currentColor" stroke="none"/></svg>
+                    </div>
+                    <div>
+                        <div class="lp-mock-ai-hd">StudyBot Recommendation</div>
+                        <div class="lp-mock-ai-txt">Focus on System Design today — 2 tasks due this week and your progress is at 38%.</div>
+                    </div>
+                </div>
+                <!-- Progress bar -->
+                <div class="lp-mock-prog">
+                    <div class="lp-mock-prog-row">
+                        <span>Overall Progress</span>
+                        <span style="color:var(--lp);font-weight:700;">72%</span>
+                    </div>
+                    <div class="lp-mock-prog-bar"><div class="lp-mock-prog-fill"></div></div>
+                </div>
+                <!-- Calendar row -->
+                <div class="lp-mock-cal-row">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    Google Calendar synced · No conflicts today
+                </div>
             </div>
         </div>
-    </section>
+    </div>
+</section>
 
-    <section id="features" class="landing-section">
-        <div class="landing-section-tag">FEATURES</div>
-        <h2>Everything You Need to Stay Organised</h2>
+<!-- ══════════════════════════════════════════════════════════════════
+     FEATURES
+════════════════════════════════════════════════════════════════════ -->
+<div id="features" class="lp-features-outer">
+    <div class="lp-section lp-center">
+        <div class="lp-tag">Features</div>
+        <h2 class="lp-hd">Everything you need to stay on top</h2>
+        <p class="lp-sub" style="margin:0 auto 0;">From AI-generated quizzes to smart reminders — StudyPlanner covers every part of your study workflow.</p>
 
-        <div class="landing-feature-grid">
-            <div class="landing-feature-card">
-                <div class="landing-feature-icon">📋</div>
-                <h3>Task Management</h3>
-                <p>Track assignments, deadlines, and study work in one place.</p>
+        <div class="lp-feat-grid">
+            <!-- AI Study Plan -->
+            <div class="lp-feat-card">
+                <div class="lp-feat-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M15 9V5a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M15 15v4a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-4"/><path d="M9 9H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4"/><path d="M15 9h4a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-4"/></svg>
+                </div>
+                <h3>AI Study Plan Generation</h3>
+                <p>Upload your syllabus and let AI generate a structured study plan tailored to your schedule and deadlines.</p>
             </div>
-
-            <div class="landing-feature-card">
-                <div class="landing-feature-icon">🤖</div>
-                <h3>AI Study Planning</h3>
-                <p>Get simple study guidance based on your syllabus and reminders.</p>
+            <!-- Upload Materials -->
+            <div class="lp-feat-card">
+                <div class="lp-feat-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </div>
+                <h3>Upload Lecture Materials</h3>
+                <p>Upload PDF, PowerPoint, Word, and text files. StudyPlanner extracts content to power your AI quizzes and exercises.</p>
             </div>
-
-            <div class="landing-feature-card">
-                <div class="landing-feature-icon">📊</div>
+            <!-- Quiz Generation -->
+            <div class="lp-feat-card">
+                <div class="lp-feat-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </div>
+                <h3>Quiz Generation</h3>
+                <p>AI generates multiple-choice quizzes directly from your uploaded lecture notes and slides — not generic questions.</p>
+            </div>
+            <!-- Practice Exercises -->
+            <div class="lp-feat-card">
+                <div class="lp-feat-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                </div>
+                <h3>Practice Exercises</h3>
+                <p>Generate scenario-based practice exercises from your exercise sheets and handouts to reinforce understanding.</p>
+            </div>
+            <!-- Assignment Guidance -->
+            <div class="lp-feat-card">
+                <div class="lp-feat-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                </div>
+                <h3>Assignment Guidance</h3>
+                <p>Upload an assignment brief and receive AI-generated structure guidance, key points, and a suggested approach.</p>
+            </div>
+            <!-- Smart Reminders -->
+            <div class="lp-feat-card">
+                <div class="lp-feat-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                </div>
+                <h3>Smart Reminders</h3>
+                <p>Set reminders linked directly to your tasks. Never forget a submission, revision session, or study goal again.</p>
+            </div>
+            <!-- Calendar Sync -->
+            <div class="lp-feat-card">
+                <div class="lp-feat-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                </div>
+                <h3>Google Calendar Sync</h3>
+                <p>Connect your Google Calendar and automatically detect conflicts between study tasks and personal commitments.</p>
+            </div>
+            <!-- Progress Tracking -->
+            <div class="lp-feat-card">
+                <div class="lp-feat-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                </div>
                 <h3>Progress Tracking</h3>
-                <p>See completed work, pending tasks, and your overall progress clearly.</p>
-            </div>
-
-            <div class="landing-feature-card">
-                <div class="landing-feature-icon">🔔</div>
-                <h3>Reminders & Calendar</h3>
-                <p>Keep up with important dates and manage reminders more easily.</p>
+                <p>Monitor task completion, quiz scores, and overall progress across all your modules in a clear visual overview.</p>
             </div>
         </div>
-    </section>
-
-    <section id="why" class="landing-section landing-why">
-        <div class="landing-section-tag">WHY STUDYPLANNER</div>
-        <h2>Built for Student Life</h2>
-        <p class="landing-section-text">
-            StudyPlanner is made for students who want a simple way to manage
-            courses, tasks, reminders, and study plans without jumping between different apps.
-        </p>
-
-        <div class="landing-benefit-grid">
-            <div class="landing-benefit-box">
-                <h3>One place for everything</h3>
-                <p>Keep modules, tasks, schedules, reminders, and progress together.</p>
-            </div>
-
-            <div class="landing-benefit-box">
-                <h3>Simple to use</h3>
-                <p>A clean interface that helps you focus on studying, not confusion.</p>
-            </div>
-
-            <div class="landing-benefit-box">
-                <h3>Made to grow</h3>
-                <p>Start with planning basics now and improve with AI-supported features later.</p>
-            </div>
-        </div>
-    </section>
-
-    <section class="landing-section landing-final-cta">
-        <h2>Start Organising Your Study Life Today</h2>
-        <p class="landing-section-text">
-            Create your account and begin planning smarter.
-        </p>
-
-        <div class="landing-hero-buttons">
-            <a asp-controller="Account" asp-action="Register" class="landing-btn landing-btn-primary">Create Account</a>
-            <a asp-controller="Account" asp-action="Login" class="landing-btn landing-btn-secondary">Log In</a>
-        </div>
-    </section>
+    </div>
 </div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     AI SECTION
+════════════════════════════════════════════════════════════════════ -->
+<div id="ai" class="lp-ai-outer">
+    <div class="lp-section-full-inner lp-section-full">
+        <div class="lp-tag" style="background:rgba(196,181,253,0.18); color:#c4b5fd;">AI Tools</div>
+        <h2 class="lp-hd" style="color:#fff;">Your AI study assistant,<br>trained on your own materials</h2>
+        <p class="lp-sub" style="color:rgba(255,255,255,0.65); max-width:540px;">StudyPlanner's AI reads your uploaded files and uses them — not generic internet content — to help you study smarter.</p>
+
+        <div class="lp-ai-grid">
+            <div class="lp-ai-item">
+                <div class="lp-ai-item-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </div>
+                <div>
+                    <h3>Quiz Generation from Lecture Notes</h3>
+                    <p>Upload your lecture slides or notes and generate a multiple-choice quiz. Questions are based entirely on your uploaded content — not random AI knowledge.</p>
+                </div>
+            </div>
+            <div class="lp-ai-item">
+                <div class="lp-ai-item-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                </div>
+                <div>
+                    <h3>Practice Exercises from Worksheets</h3>
+                    <p>Upload exercise sheets and get AI-generated practice scenarios with realistic values and worked contexts to deepen your understanding.</p>
+                </div>
+            </div>
+            <div class="lp-ai-item">
+                <div class="lp-ai-item-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                </div>
+                <div>
+                    <h3>Assignment Guidance from Briefs</h3>
+                    <p>Upload your assignment brief and receive a structured approach, key sections to cover, and guidance on what markers will look for.</p>
+                </div>
+            </div>
+            <div class="lp-ai-item">
+                <div class="lp-ai-item-ic">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <div>
+                    <h3>StudyBot Chat Assistant</h3>
+                    <p>Ask StudyBot any study question, get help with concepts, request summaries, or ask for a study plan — all through a built-in AI chat interface.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     CALENDAR SYNC
+════════════════════════════════════════════════════════════════════ -->
+<div id="calendar">
+    <div class="lp-section">
+        <div class="lp-cal-layout">
+            <div>
+                <div class="lp-tag">Calendar Sync</div>
+                <h2 class="lp-hd">Study around your real life,<br>not against it</h2>
+                <p class="lp-sub">Connect your Google Calendar and StudyPlanner detects when study tasks clash with your existing commitments — before it becomes a problem.</p>
+                <div class="lp-cal-checks">
+                    <div class="lp-cal-check">
+                        <div class="lp-cal-ic">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        Sync study tasks directly to Google Calendar
+                    </div>
+                    <div class="lp-cal-check">
+                        <div class="lp-cal-ic">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        Detect conflicts with work, appointments, and personal events
+                    </div>
+                    <div class="lp-cal-check">
+                        <div class="lp-cal-ic">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        Get alerts when a study deadline clashes with something in your calendar
+                    </div>
+                    <div class="lp-cal-check">
+                        <div class="lp-cal-ic">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        Automatic conflict checking runs in the background every few minutes
+                    </div>
+                </div>
+            </div>
+
+            <!-- Calendar Visual -->
+            <div>
+                <div class="lp-cal-card-wrap">
+                    <div class="lp-cal-card-hd">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        Monday · This Week
+                    </div>
+                    <div class="lp-cal-event" style="background:#ede9fe;">
+                        <div class="lp-cal-dot" style="background:#6C5CE7;"></div>
+                        <span class="lp-cal-event-text">Study: System Design</span>
+                        <span class="lp-cal-event-time">9:00 AM</span>
+                    </div>
+                    <div class="lp-cal-event" style="background:#fef3c7;">
+                        <div class="lp-cal-dot" style="background:#f59e0b;"></div>
+                        <span class="lp-cal-event-text">Work shift — conflict detected</span>
+                        <span class="lp-cal-event-time">1:00 PM</span>
+                    </div>
+                    <div class="lp-cal-event" style="background:#ede9fe;">
+                        <div class="lp-cal-dot" style="background:#6C5CE7;"></div>
+                        <span class="lp-cal-event-text">Quiz: Methodology</span>
+                        <span class="lp-cal-event-time">6:00 PM</span>
+                    </div>
+                    <div class="lp-cal-event" style="background:#dcfce7;">
+                        <div class="lp-cal-dot" style="background:#10b981;"></div>
+                        <span class="lp-cal-event-text">Review: Chemistry Notes</span>
+                        <span class="lp-cal-event-time">8:00 PM</span>
+                    </div>
+                    <div class="lp-cal-ok">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        3 of 4 study tasks free of conflicts
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     BENEFITS
+════════════════════════════════════════════════════════════════════ -->
+<div id="benefits" class="lp-ben-outer">
+    <div class="lp-section lp-center">
+        <div class="lp-tag">Student Benefits</div>
+        <h2 class="lp-hd">Built for how students actually study</h2>
+        <p class="lp-sub">Whether you have one deadline or ten, StudyPlanner keeps you organised, consistent, and prepared.</p>
+
+        <div class="lp-ben-grid">
+            <div class="lp-ben-card">
+                <div class="lp-ben-num">01</div>
+                <h3>Organise your workload</h3>
+                <p>Keep all modules, materials, tasks, and reminders in one place. No more juggling between apps, spreadsheets, and paper notes.</p>
+            </div>
+            <div class="lp-ben-card">
+                <div class="lp-ben-num">02</div>
+                <h3>Reduce missed deadlines</h3>
+                <p>Smart reminders and calendar conflict detection ensure you always know what's coming up — and when you have time to prepare.</p>
+            </div>
+            <div class="lp-ben-card">
+                <div class="lp-ben-num">03</div>
+                <h3>Plan around busy days</h3>
+                <p>Google Calendar sync surfaces clashes automatically, so you can reschedule study sessions before they become a problem.</p>
+            </div>
+            <div class="lp-ben-card">
+                <div class="lp-ben-num">04</div>
+                <h3>Revise with AI quizzes</h3>
+                <p>Test yourself on your actual lecture content. AI quizzes are generated from your uploaded files, not generic knowledge banks.</p>
+            </div>
+            <div class="lp-ben-card">
+                <div class="lp-ben-num">05</div>
+                <h3>Track your progress</h3>
+                <p>See completed tasks, pending work, quiz results, and overall module progress at a glance — so you always know where you stand.</p>
+            </div>
+            <div class="lp-ben-card">
+                <div class="lp-ben-num">06</div>
+                <h3>Study more consistently</h3>
+                <p>Regular reminders, a structured study schedule, and quick access to your materials make it easier to build a consistent study habit.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     FINAL CTA
+════════════════════════════════════════════════════════════════════ -->
+<div class="lp-cta-outer">
+    <div class="lp-cta-inner">
+        <h2>Start planning your study week today.</h2>
+        <p>Create a free account and take control of your academic workload in minutes.</p>
+        <div class="lp-cta-btns">
+            <a href="/Account/Register" class="lp-btn lp-btn-white lp-btn-lg">Create Account</a>
+            <a href="/Account/Login" class="lp-btn lp-btn-white-ol lp-btn-lg">Log In</a>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     FOOTER
+════════════════════════════════════════════════════════════════════ -->
+<footer class="lp-footer">
+    <div class="lp-footer-brand">
+        <img src="/images/logo.svg" alt="StudyPlanner" style="width:26px;height:26px;filter:brightness(0) invert(1);opacity:0.75;" />
+        StudyPlanner
+    </div>
+    <ul class="lp-footer-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#ai">AI Tools</a></li>
+        <li><a href="#calendar">Calendar</a></li>
+        <li><a href="/Account/Login">Log In</a></li>
+        <li><a href="/Account/Register">Sign Up</a></li>
+    </ul>
+    <span class="lp-footer-copy">&copy; @DateTime.Now.Year StudyPlanner</span>
+</footer>
+
+</body>
+</html>

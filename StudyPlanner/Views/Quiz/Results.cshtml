@@ -5,22 +5,38 @@
     var results = ViewBag.Results as List<StudyPlanner.Controllers.QuizResultItem>;
 }
 
-<style>
-    header, footer { display: none; }
-    body { margin-bottom: 0; }
-</style>
-
-<div class="ai-plan-wire-page">
-    <header class="ai-plan-wire-navbar">
-        <div class="ai-plan-wire-brand">StudyPlanner</div>
-        <nav class="ai-plan-wire-nav">
-            <a asp-controller="Home" asp-action="Index">Dashboard</a>
-            <a asp-controller="Task" asp-action="Index">Tasks</a>
-            <a asp-controller="Progress" asp-action="Index">Progress</a>
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item active">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
         </nav>
-    </header>
 
-    <main class="ai-plan-wire-content">
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Quiz Results</h2>
+        </div>
+        <div class="page-container">
 
         @if (attempt != null)
         {
@@ -111,6 +127,7 @@
             }
             <a asp-controller="Task" asp-action="Index" class="ai-plan-light-btn">← Back to Tasks</a>
             <a asp-controller="Progress" asp-action="Index" class="ai-plan-light-btn">📊 View Progress</a>
+        </div>
         </div>
     </main>
 </div>

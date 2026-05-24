@@ -22,30 +22,160 @@ namespace StudyPlanner.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
-            modelBuilder.Entity("StudyPlanner.Models.TaskGuidance", b =>
+            modelBuilder.Entity("StudyPlanner.Models.CalendarConflict", b =>
                 {
-                    b.Property<int>("TaskGuidanceId")
+                    b.Property<int>("CalendarConflictId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("TaskGuidanceId"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("CalendarConflictId"));
 
-                    b.Property<DateTime>("GeneratedAt")
+                    b.Property<DateTime>("ConflictEnd")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<string>("GuidanceText")
+                    b.Property<DateTime>("ConflictStart")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ConflictingEventTitle")
                         .IsRequired()
                         .HasColumnType("longtext");
 
-                    b.Property<int>("TaskItemId")
+                    b.Property<DateTime>("DetectedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("GoogleCalendarEventId")
+                        .HasColumnType("longtext");
+
+                    b.Property<bool>("IsResolved")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int?>("ReminderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("StudyPlannerItemType")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("StudyPlannerTitle")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("SuggestedNewEnd")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("SuggestedNewStart")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("TaskItemId")
                         .HasColumnType("int");
 
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
-                    b.HasKey("TaskGuidanceId");
+                    b.HasKey("CalendarConflictId");
 
-                    b.ToTable("TaskGuidances");
+                    b.HasIndex("ReminderId");
+
+                    b.HasIndex("TaskItemId");
+
+                    b.ToTable("CalendarConflicts");
+                });
+
+            modelBuilder.Entity("StudyPlanner.Models.ChatConversation", b =>
+                {
+                    b.Property<int>("ChatConversationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("ChatConversationId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ChatConversationId");
+
+                    b.ToTable("ChatConversations");
+                });
+
+            modelBuilder.Entity("StudyPlanner.Models.ChatMessage", b =>
+                {
+                    b.Property<int>("ChatMessageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("ChatMessageId"));
+
+                    b.Property<int>("ChatConversationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("ChatMessageId");
+
+                    b.HasIndex("ChatConversationId");
+
+                    b.ToTable("ChatMessages");
+                });
+
+            modelBuilder.Entity("StudyPlanner.Models.GoogleCalendarToken", b =>
+                {
+                    b.Property<int>("GoogleCalendarTokenId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("GoogleCalendarTokenId"));
+
+                    b.Property<string>("AccessToken")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<bool>("AutoConflictCheckEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("AutoRescheduleEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("LastConflictCheckAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("LastSyncedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("RefreshToken")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("GoogleCalendarTokenId");
+
+                    b.ToTable("GoogleCalendarTokens");
                 });
 
             modelBuilder.Entity("StudyPlanner.Models.Module", b =>
@@ -199,6 +329,12 @@ namespace StudyPlanner.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("ReminderId"));
 
+                    b.Property<string>("GoogleCalendarEventId")
+                        .HasColumnType("longtext");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<bool>("IsSent")
                         .HasColumnType("tinyint(1)");
 
@@ -209,6 +345,8 @@ namespace StudyPlanner.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("ReminderId");
+
+                    b.HasIndex("TaskId");
 
                     b.ToTable("Reminders");
                 });
@@ -286,6 +424,32 @@ namespace StudyPlanner.Migrations
                     b.ToTable("SyllabusTopics");
                 });
 
+            modelBuilder.Entity("StudyPlanner.Models.TaskGuidance", b =>
+                {
+                    b.Property<int>("TaskGuidanceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("TaskGuidanceId"));
+
+                    b.Property<DateTime>("GeneratedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("GuidanceText")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("TaskItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("TaskGuidanceId");
+
+                    b.ToTable("TaskGuidances");
+                });
+
             modelBuilder.Entity("StudyPlanner.Models.TaskItem", b =>
                 {
                     b.Property<int>("TaskItemId")
@@ -304,11 +468,17 @@ namespace StudyPlanner.Migrations
                     b.Property<DateTime>("DueDate")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("GoogleCalendarEventId")
+                        .HasColumnType("longtext");
+
                     b.Property<int>("ModuleId")
                         .HasColumnType("int");
 
                     b.Property<int?>("ModuleMaterialId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("NeedsRescheduling")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Priority")
                         .IsRequired()
@@ -436,9 +606,127 @@ namespace StudyPlanner.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<string>("ProfilePicturePath")
+                        .HasColumnType("longtext");
+
                     b.HasKey("UserId");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("StudyPlanner.Models.UserSettings", b =>
+                {
+                    b.Property<int>("UserSettingsId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("UserSettingsId"));
+
+                    b.Property<bool>("AiAssistanceEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("AiSupportStyle")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<bool>("AvoidLateNight")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("BreakReminderEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("CompactMode")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("ConflictNotifications")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("DailyStudyLimitHours")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("EmailReminders")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("PlanningStyle")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("PreferredStudyDays")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<bool>("ReminderNotifications")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("SessionLength")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<bool>("StudyBotMemory")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("StudyEndTime")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<bool>("StudyPlanNotifications")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("StudyStartTime")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("StudyStyle")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WeeklyStudyHoursGoal")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserSettingsId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserSettings");
+                });
+
+            modelBuilder.Entity("StudyPlanner.Models.CalendarConflict", b =>
+                {
+                    b.HasOne("StudyPlanner.Models.Reminder", "Reminder")
+                        .WithMany()
+                        .HasForeignKey("ReminderId");
+
+                    b.HasOne("StudyPlanner.Models.TaskItem", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskItemId");
+
+                    b.Navigation("Reminder");
+
+                    b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("StudyPlanner.Models.ChatMessage", b =>
+                {
+                    b.HasOne("StudyPlanner.Models.ChatConversation", null)
+                        .WithMany("Messages")
+                        .HasForeignKey("ChatConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("StudyPlanner.Models.QuizAttempt", b =>
@@ -463,6 +751,17 @@ namespace StudyPlanner.Migrations
                     b.Navigation("SyllabusTopic");
                 });
 
+            modelBuilder.Entity("StudyPlanner.Models.Reminder", b =>
+                {
+                    b.HasOne("StudyPlanner.Models.TaskItem", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Task");
+                });
+
             modelBuilder.Entity("StudyPlanner.Models.SyllabusTopic", b =>
                 {
                     b.HasOne("StudyPlanner.Models.Syllabus", "Syllabus")
@@ -472,6 +771,22 @@ namespace StudyPlanner.Migrations
                         .IsRequired();
 
                     b.Navigation("Syllabus");
+                });
+
+            modelBuilder.Entity("StudyPlanner.Models.UserSettings", b =>
+                {
+                    b.HasOne("StudyPlanner.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("StudyPlanner.Models.ChatConversation", b =>
+                {
+                    b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618
         }

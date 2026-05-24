@@ -86,7 +86,9 @@ namespace StudyPlanner.Controllers
                 return RedirectToAction("Index", "Task");
             }
 
-            // Create tasks linked to each topic — assignments get their own workflow
+            // Create tasks linked to each topic — assignments get their own workflow.
+            // Each task also gets a reminder set for one day before its due date,
+            // matching the behaviour of the material-based path.
             var baseDate = DateTime.Today;
             foreach (var topic in topics)
             {
@@ -108,7 +110,7 @@ namespace StudyPlanner.Controllers
                     : isPractice                ? baseDate.AddDays(7 + topic.OrderIndex)
                     :                             baseDate.AddDays((topic.OrderIndex + 1) * 3);
 
-                _context.Tasks.Add(new TaskItem
+                var task = new TaskItem
                 {
                     UserId          = CurrentUserId,
                     ModuleId        = syllabus.ModuleId,
@@ -119,11 +121,20 @@ namespace StudyPlanner.Controllers
                     Priority        = priority,
                     Status          = "Not Started",
                     CreatedAt       = DateTime.Now
+                };
+                _context.Tasks.Add(task);
+                _context.SaveChanges();   // save inside loop so task.TaskItemId is populated for the reminder FK
+
+                _context.Reminders.Add(new Reminder
+                {
+                    TaskId           = task.TaskItemId,
+                    ReminderDateTime = dueDate.AddDays(-1),
+                    IsSent           = false
                 });
             }
             _context.SaveChanges();
 
-            TempData["Message"] = $"{topics.Count} tasks created from your study plan!";
+            TempData["Message"] = $"{topics.Count} tasks created from your study plan. Reminders set for the day before each due date.";
             return RedirectToAction("Index", "Task");
         }
     }

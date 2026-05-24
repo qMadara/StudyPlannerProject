@@ -111,7 +111,88 @@ namespace StudyPlanner.Controllers
                     LinkUrl = "/Reminder/Index"
                 });
 
+            int unreadCount = _context.Reminders
+                .Count(r => userTaskIds.Contains(r.TaskId) && !r.IsRead);
+
             var fullName = User.FindFirstValue(ClaimTypes.Name) ?? "Student";
+
+            // ── Dynamic AI Recommendations ────────────────────────────────────
+            var recommendations = new List<string>();
+
+            // 1. Overdue tasks — most urgent signal
+            if (overdueTasks.Count > 0)
+            {
+                var first = overdueTasks.First();
+                recommendations.Add(overdueTasks.Count == 1
+                    ? $"You have 1 overdue task. Start with \"{first.Title}\" first."
+                    : $"You have {overdueTasks.Count} overdue tasks. Start with \"{first.Title}\" first.");
+            }
+
+            // 2. High-priority task due within 7 days
+            if (recommendations.Count < 3)
+            {
+                var highPri = _context.Tasks
+                    .Where(t => t.UserId == userId
+                             && t.Status != "Completed"
+                             && t.Priority == "High"
+                             && t.DueDate.Date >= today
+                             && t.DueDate.Date <= today.AddDays(7))
+                    .OrderBy(t => t.DueDate)
+                    .FirstOrDefault();
+
+                if (highPri != null)
+                {
+                    var days = (highPri.DueDate.Date - today).Days;
+                    var dueText = days == 0 ? "due today"
+                                : days == 1 ? "due tomorrow"
+                                : $"due in {days} days";
+                    recommendations.Add($"\"{highPri.Title}\" is high priority and {dueText}. Focus on this first.");
+                }
+            }
+
+            // 3. Reminders due today
+            if (recommendations.Count < 3)
+            {
+                int remindersToday = _context.Reminders
+                    .Count(r => userTaskIds.Contains(r.TaskId)
+                             && r.ReminderDateTime.Date == today
+                             && !r.IsSent);
+                if (remindersToday > 0)
+                    recommendations.Add(remindersToday == 1
+                        ? "You have 1 reminder today. Check it before planning new work."
+                        : $"You have {remindersToday} reminders today. Check them before planning new work.");
+            }
+
+            // 4. Unresolved Google Calendar conflict
+            if (recommendations.Count < 4)
+            {
+                var conflict = _context.CalendarConflicts
+                    .Where(c => c.UserId == userId && !c.IsResolved)
+                    .OrderBy(c => c.ConflictStart)
+                    .FirstOrDefault();
+                if (conflict != null)
+                    recommendations.Add($"A study task conflicts with \"{conflict.ConflictingEventTitle}\". Consider rescheduling it.");
+            }
+
+            // 5. Low progress nudge (only when enough tasks exist)
+            if (recommendations.Count < 3 && totalTasks > 3 && progressPercentage < 30)
+                recommendations.Add($"Your progress is currently {progressPercentage:0}%. Try completing one small task today.");
+
+            // 6. No tasks at all
+            if (totalTasks == 0)
+            {
+                recommendations.Add("Add your first task to start building your study plan.");
+                recommendations.Add("Upload a syllabus so the AI can generate study tasks automatically.");
+            }
+            // 7. All-clear: nothing urgent, give encouragement or next-step advice
+            else if (recommendations.Count == 0)
+            {
+                recommendations.Add("No urgent tasks today. Use this time to get ahead on upcoming study work.");
+                if (progressPercentage >= 80)
+                    recommendations.Add($"Great work — you're {progressPercentage:0}% through your tasks. Keep the momentum going!");
+                else if (upcomingReminders.Count > 0)
+                    recommendations.Add($"You have {upcomingReminders.Count} reminder{(upcomingReminders.Count == 1 ? "" : "s")} coming up this week. Stay on top of them.");
+            }
 
             var model = new DashboardViewModel
             {
@@ -122,15 +203,13 @@ namespace StudyPlanner.Controllers
                 DueTodayCount = dueTodayCount,
                 UpcomingCount = upcomingCount,
                 ProgressPercentage = progressPercentage,
+                CompletedTaskCount = completedTasks,
                 WeeklyScheduleItems = reminderItems,
                 FocusNow = priorityTasks.Any() ? priorityTasks.First().Title : "No focus task yet.",
-                AIRecommendations = new List<string>
-                {
-                    totalTasks > 0 ? "Review your upcoming tasks and finish urgent ones first." : "Add tasks to begin building your study plan.",
-                    totalReminders > 0 ? "Check your reminders so you do not miss important dates." : "Create reminders for deadlines and revision sessions."
-                },
+                AIRecommendations = recommendations.Take(4).ToList(),
                 PriorityTasks = priorityTasks,
-                Notifications = notifications
+                Notifications = notifications,
+                UnreadCount = unreadCount
             };
 
             return View(model);

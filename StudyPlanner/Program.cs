@@ -27,6 +27,12 @@ builder.Services.AddHttpClient<IAIService, GeminiAIService>(client =>
 // Slide image conversion (LibreOffice headless)
 builder.Services.AddScoped<ISlideImageService, SlideImageService>();
 
+// Google Calendar sync
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<StudyPlanner.Services.GoogleCalendarService>();
+builder.Services.AddScoped<StudyPlanner.Services.CalendarAvailabilityService>();
+builder.Services.AddHostedService<StudyPlanner.Services.CalendarConflictBackgroundService>();
+
 // Add database connection
 string? connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 

@@ -65,16 +65,29 @@ namespace StudyPlanner.Controllers
                 .ToDictionary(s => s.SyllabusId, s => s.ModuleId);
 
             // Topic IDs that still have a task pointing at them
-            var linkedTopicIds = _context.Tasks
+            var taskTopicMap = _context.Tasks
                 .Where(t => t.UserId == userId && t.SyllabusTopicId.HasValue)
-                .Select(t => t.SyllabusTopicId!.Value)
-                .ToHashSet();
+                .ToDictionary(t => t.TaskItemId, t => t.SyllabusTopicId!.Value);
 
-            // Topic IDs that have at least one quiz attempt (keep even if task deleted)
-            var attemptedTopicIds = _context.QuizAttempts
+            var linkedTopicIds = taskTopicMap.Values.ToHashSet();
+
+            // Task quiz attempts (separate from syllabus quiz attempts)
+            var taskQuizAttempts = _context.TaskQuizAttempts
+                .Where(a => a.UserId == userId)
+                .ToList();
+
+            // Topic IDs that have at least one quiz attempt (syllabus or task quiz)
+            var syllabusAttemptedTopicIds = _context.QuizAttempts
                 .Where(a => a.UserId == userId)
                 .Select(a => a.SyllabusTopicId)
                 .ToHashSet();
+
+            var taskAttemptedTopicIds = taskQuizAttempts
+                .Where(a => taskTopicMap.ContainsKey(a.TaskItemId))
+                .Select(a => taskTopicMap[a.TaskItemId])
+                .ToHashSet();
+
+            var attemptedTopicIds = syllabusAttemptedTopicIds.Union(taskAttemptedTopicIds).ToHashSet();
 
             var userTopics = _context.SyllabusTopics
                 .Where(t => userSyllabusIds.Contains(t.SyllabusId)
@@ -87,10 +100,41 @@ namespace StudyPlanner.Controllers
 
             var topicProgress = userTopics.Select(topic =>
             {
-                var bestAttempt = userAttempts
+                var bestSyllabusAttempt = userAttempts
                     .Where(a => a.SyllabusTopicId == topic.SyllabusTopicId)
                     .OrderByDescending(a => a.ScorePercentage)
                     .FirstOrDefault();
+
+                var bestTaskAttempt = taskQuizAttempts
+                    .Where(a => taskTopicMap.TryGetValue(a.TaskItemId, out var tid) && tid == topic.SyllabusTopicId)
+                    .OrderByDescending(a => a.ScorePercentage)
+                    .FirstOrDefault();
+
+                double bestScore;
+                bool passed;
+                if (bestSyllabusAttempt != null && bestTaskAttempt != null)
+                {
+                    bestScore = Math.Max(bestSyllabusAttempt.ScorePercentage, bestTaskAttempt.ScorePercentage);
+                    passed = bestSyllabusAttempt.Passed || bestTaskAttempt.Passed;
+                }
+                else if (bestSyllabusAttempt != null)
+                {
+                    bestScore = bestSyllabusAttempt.ScorePercentage;
+                    passed = bestSyllabusAttempt.Passed;
+                }
+                else if (bestTaskAttempt != null)
+                {
+                    bestScore = bestTaskAttempt.ScorePercentage;
+                    passed = bestTaskAttempt.Passed;
+                }
+                else
+                {
+                    bestScore = -1;
+                    passed = false;
+                }
+
+                int syllabusAttemptCount = userAttempts.Count(a => a.SyllabusTopicId == topic.SyllabusTopicId);
+                int taskAttemptCount = taskQuizAttempts.Count(a => taskTopicMap.TryGetValue(a.TaskItemId, out var tid) && tid == topic.SyllabusTopicId);
 
                 string moduleName = "—";
                 if (syllabusModuleMap.TryGetValue(topic.SyllabusId, out int modId) && modules.TryGetValue(modId, out string? mn))
@@ -101,9 +145,9 @@ namespace StudyPlanner.Controllers
                     TopicId = topic.SyllabusTopicId,
                     TopicTitle = topic.TopicTitle,
                     ModuleName = moduleName,
-                    BestScore = bestAttempt?.ScorePercentage ?? -1,
-                    Passed = bestAttempt?.Passed ?? false,
-                    AttemptCount = userAttempts.Count(a => a.SyllabusTopicId == topic.SyllabusTopicId),
+                    BestScore = bestScore,
+                    Passed = passed,
+                    AttemptCount = syllabusAttemptCount + taskAttemptCount,
                     IsCompleted = topic.IsCompleted
                 };
             })

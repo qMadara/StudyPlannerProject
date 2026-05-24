@@ -254,6 +254,7 @@
                 </div>
 
                 <div id="tasksContainer">
+                    @if (Model != null)
                     @for (int i = 0; i < Model.Count; i++)
                     {
                         var t = Model[i];

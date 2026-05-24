@@ -49,6 +49,12 @@ namespace StudyPlanner.Services
         public string Priority { get; set; } = string.Empty;
     }
 
+    public class ChatHistoryMessage
+    {
+        public string Role { get; set; } = string.Empty;    // "user" or "assistant"
+        public string Content { get; set; } = string.Empty;
+    }
+
     public interface IAIService
     {
         Task<List<ParsedTopic>> ParseSyllabusAsync(string syllabusText);
@@ -65,6 +71,8 @@ namespace StudyPlanner.Services
             int questionCount = 5);
 
         Task<string> ChatAsync(string userMessage);
+
+        Task<string> ChatWithHistoryAsync(List<ChatHistoryMessage> history);
 
         Task<List<SemesterScheduleItem>> GenerateSemesterScheduleAsync(
             List<ModuleTopicGroup> moduleGroups,

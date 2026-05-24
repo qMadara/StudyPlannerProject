@@ -22,5 +22,10 @@ namespace StudyPlanner.Data
         public DbSet<TaskQuizQuestion> TaskQuizQuestions { get; set; }
         public DbSet<TaskQuizAttempt> TaskQuizAttempts { get; set; }
         public DbSet<TaskGuidance> TaskGuidances { get; set; }
+        public DbSet<GoogleCalendarToken> GoogleCalendarTokens { get; set; }
+        public DbSet<CalendarConflict> CalendarConflicts { get; set; }
+        public DbSet<ChatConversation> ChatConversations { get; set; }
+        public DbSet<ChatMessage> ChatMessages { get; set; }
+        public DbSet<UserSettings> UserSettings { get; set; }
     }
 }

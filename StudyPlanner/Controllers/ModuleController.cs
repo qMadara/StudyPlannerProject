@@ -56,7 +56,7 @@ namespace StudyPlanner.Controllers
 
         public IActionResult Edit(int id)
         {
-            var module = _context.Modules.FirstOrDefault(m => m.ModuleId == id);
+            var module = _context.Modules.FirstOrDefault(m => m.ModuleId == id && m.UserId == CurrentUserId);
 
             if (module == null)
             {
@@ -71,7 +71,7 @@ namespace StudyPlanner.Controllers
         {
             if (ModelState.IsValid)
             {
-                var existingModule = _context.Modules.FirstOrDefault(m => m.ModuleId == module.ModuleId);
+                var existingModule = _context.Modules.FirstOrDefault(m => m.ModuleId == module.ModuleId && m.UserId == CurrentUserId);
 
                 if (existingModule == null)
                 {
@@ -91,7 +91,7 @@ namespace StudyPlanner.Controllers
 
         public IActionResult Delete(int id)
         {
-            var module = _context.Modules.FirstOrDefault(m => m.ModuleId == id);
+            var module = _context.Modules.FirstOrDefault(m => m.ModuleId == id && m.UserId == CurrentUserId);
 
             if (module == null)
             {
@@ -107,7 +107,7 @@ namespace StudyPlanner.Controllers
         [HttpPost]
         public IActionResult DeleteConfirmed(int id)
         {
-            var module = _context.Modules.FirstOrDefault(m => m.ModuleId == id);
+            var module = _context.Modules.FirstOrDefault(m => m.ModuleId == id && m.UserId == CurrentUserId);
 
             if (module == null)
             {

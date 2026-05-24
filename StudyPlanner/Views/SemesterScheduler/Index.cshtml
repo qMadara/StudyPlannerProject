@@ -6,37 +6,44 @@
     var noModules = ViewBag.NoModules != null && (bool)ViewBag.NoModules;
 }
 
-<style>
-    header, footer {
-        display: none;
-    }
-
-    body {
-        margin-bottom: 0;
-    }
-</style>
-
-<div class="ai-plan-wire-page">
-
-    <header class="ai-plan-wire-navbar">
-        <div class="ai-plan-wire-brand">StudyPlanner</div>
-        <nav class="ai-plan-wire-nav">
-            <a asp-controller="Home" asp-action="Index">Dashboard</a>
-            <a asp-controller="Module" asp-action="Index">Modules</a>
-            <a asp-controller="Task" asp-action="Index">Tasks</a>
-            <a asp-controller="StudySchedule" asp-action="Index">Schedule</a>
-            <a asp-controller="Progress" asp-action="Index">Progress</a>
-            <a asp-controller="SemesterScheduler" asp-action="Index" class="active">AI Semester</a>
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="SemesterScheduler" asp-action="Index" class="wire-nav-item active">AI Semester</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
         </nav>
-    </header>
 
-    <main class="ai-plan-wire-content">
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
 
-        <h1>AI Semester Scheduler</h1>
-        <p class="ai-plan-subtext">
-            Select your modules, set your semester dates, and let the AI automatically
-            build a full semester study schedule and create all your tasks in one go.
-        </p>
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <div>
+                <h2>AI Semester Scheduler</h2>
+                <p style="color:var(--sp-text-secondary);margin:4px 0 0;font-size:14px;">
+                    Auto-generate a full semester study plan from your module syllabi.
+                </p>
+            </div>
+        </div>
+        <div class="page-container">
 
         @if (TempData["Error"] != null)
         {
@@ -173,6 +180,7 @@
             </form>
         }
 
+        </div>
     </main>
 </div>
 

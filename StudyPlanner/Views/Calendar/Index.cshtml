@@ -1,52 +1,87 @@
 @model List<StudyPlanner.Models.Reminder>
+@using StudyPlanner.Models
 
 @{
     ViewData["Title"] = "Calendar Sync";
 
-    var reminders = Model ?? new List<StudyPlanner.Models.Reminder>();
-
-    var previewItems = reminders
-        .OrderBy(r => r.ReminderDateTime)
-        .Take(3)
-        .ToList();
-
-    var isCalendarConnected = ViewBag.IsCalendarConnected == true;
+    var reminders             = Model ?? new List<Reminder>();
+    var isConnected           = ViewBag.IsConnected == true;
+    var lastSyncedAt          = (DateTime?)ViewBag.LastSyncedAt;
+    var lastConflictCheckAt   = (DateTime?)ViewBag.LastConflictCheckAt;
+    var autoRescheduleEnabled          = (bool)(ViewBag.AutoRescheduleEnabled        ?? false);
+    var autoConflictCheckEnabled       = (bool)(ViewBag.AutoConflictCheckEnabled     ?? true);
+    var conflictCheckIntervalMinutes   = (int)(ViewBag.ConflictCheckIntervalMinutes  ?? 5);
+    var taskCount             = (int)(ViewBag.TaskCount     ?? 0);
+    var reminderCount         = (int)(ViewBag.ReminderCount ?? 0);
+    var conflictCount         = (int)(ViewBag.ConflictCount ?? 0);
+    var conflicts             = (List<CalendarConflict>)(ViewBag.Conflicts ?? new List<CalendarConflict>());
+    var syncMessage           = (string?)ViewBag.SyncMessage;
+    var syncError             = (string?)ViewBag.SyncError;
 }
 
 <style>
-    header, footer {
-        display: none;
-    }
-
-    body {
-        margin-bottom: 0;
-    }
+    header, footer { display: none; }
+    body { margin-bottom: 0; }
 </style>
 
-<div class="calendar-wire-page">
+<div class="wire-dashboard">
 
-    <header class="calendar-wire-navbar">
-        <div class="calendar-wire-brand">StudyPlanner</div>
-
-        <nav class="calendar-wire-nav">
-            <a asp-controller="Home" asp-action="Index">Dashboard</a>
-            <a asp-controller="Module" asp-action="Index">Modules</a>
-            <a asp-controller="Task" asp-action="Index">Tasks</a>
-            <a asp-controller="StudySchedule" asp-action="Index">Schedule</a>
-            <a asp-controller="Progress" asp-action="Index">Progress</a>
-            <a asp-controller="Settings" asp-action="Index">Settings</a>
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home"           asp-action="Index"        class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module"         asp-action="Index"        class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task"           asp-action="Index"        class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule"  asp-action="Index"        class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress"       asp-action="Index"        class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder"       asp-action="Index"        class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar"       asp-action="Index"        class="wire-nav-item active">Calendar Sync</a>
+            <a asp-controller="Settings"       asp-action="Index"        class="wire-nav-item">Settings</a>
         </nav>
-    </header>
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
 
-    <main class="calendar-wire-content">
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Calendar Sync</h2>
+            <a asp-controller="Calendar" asp-action="ViewCalendar"
+               style="display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;
+                      color:#fff;background:#6366f1;border-radius:8px;padding:8px 16px;
+                      text-decoration:none;transition:background 0.15s;">
+                📅 View Calendar
+            </a>
+        </div>
 
-        <h1>Calendar Sync</h1>
+        <div class="page-container">
 
         <p class="calendar-page-subtext">
-            Connect your StudyPlanner account to Google Calendar to automatically sync your study sessions,
-            deadlines, and reminders. All your planned study activities will appear in your Google Calendar,
-            making it easier to manage your time and stay organized.
+            Connect your StudyPlanner account to Google Calendar to automatically sync your study tasks
+            and reminders. All synced events appear in your Google Calendar so you never miss a deadline.
         </p>
+
+        @if (syncMessage != null)
+        {
+            <div style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:12px 16px;margin-bottom:16px;color:#166534;font-size:14px;">
+                ✓ @syncMessage
+            </div>
+        }
+
+        @if (syncError != null)
+        {
+            <div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:12px 16px;margin-bottom:16px;color:#991b1b;font-size:14px;">
+                ✕ @syncError
+            </div>
+        }
 
         <!-- Connection Status -->
         <section class="calendar-section">
@@ -59,7 +94,6 @@
 
                     <div class="calendar-status-item">
                         <span class="calendar-status-label">Provider</span>
-
                         <div class="calendar-provider-box">
                             <div class="google-icon-box">G</div>
                             <strong>Google Calendar</strong>
@@ -68,8 +102,7 @@
 
                     <div class="calendar-status-item">
                         <span class="calendar-status-label">Sync Status</span>
-
-                        @if (isCalendarConnected)
+                        @if (isConnected)
                         {
                             <div class="calendar-sync-status">
                                 <span class="sync-dot"></span>
@@ -87,21 +120,27 @@
 
                     <div class="calendar-status-item">
                         <span class="calendar-status-label">Last Synced</span>
-
-                        @if (isCalendarConnected)
+                        @if (lastSyncedAt.HasValue)
                         {
                             <div>
-                                <strong>@DateTime.Now.ToString("MMM dd, yyyy")</strong>
-                                <p>@DateTime.Now.ToString("h:mm tt")</p>
+                                <strong>@lastSyncedAt.Value.ToLocalTime().ToString("MMM dd, yyyy")</strong>
+                                <p>@lastSyncedAt.Value.ToLocalTime().ToString("h:mm tt")</p>
                             </div>
                         }
                         else
                         {
                             <div>
                                 <strong>Never synced</strong>
-                                <p>Google Calendar not connected</p>
+                                <p>@(isConnected ? "Click Sync Now to begin" : "Google Calendar not connected")</p>
                             </div>
                         }
+                    </div>
+
+                    <div class="calendar-status-item">
+                        <span class="calendar-status-label">Items to Sync</span>
+                        <div>
+                            <strong>@taskCount task@(taskCount == 1 ? "" : "s") · @reminderCount reminder@(reminderCount == 1 ? "" : "s")</strong>
+                        </div>
                     </div>
 
                 </div>
@@ -110,7 +149,7 @@
 
         <div class="calendar-main-grid">
 
-            <!-- Left column -->
+            <!-- Left column — Sync Actions -->
             <div class="calendar-left-column">
 
                 <section class="calendar-section">
@@ -120,76 +159,163 @@
 
                     <div class="calendar-section-body">
 
-                        <button type="button" class="calendar-connect-btn" onclick="showCalendarToast('To sync with Google Calendar: click Export below to download the .ics file, then open Google Calendar → Settings → Import &amp; Export → Import.', 'info')">
-                            <span class="google-icon-box">G</span>
-                            How to Connect Google Calendar
-                        </button>
+                        @if (!isConnected)
+                        {
+                            <a asp-controller="Calendar" asp-action="Connect" class="calendar-connect-btn" style="display:flex;align-items:center;gap:10px;text-decoration:none;">
+                                <span class="google-icon-box">G</span>
+                                Connect Google Calendar
+                            </a>
 
-                        <p class="calendar-help-text">
-                            Export your schedule as an .ics file and import it into Google Calendar.
-                        </p>
+                            <p class="calendar-help-text">
+                                You will be redirected to Google to authorise access. StudyPlanner only requests
+                                permission to manage calendar events — nothing else.
+                            </p>
+                        }
+                        else
+                        {
+                            <form asp-action="SyncNow" method="post" style="display:contents;">
+                                <button type="submit" class="calendar-sync-btn" style="width:100%;cursor:pointer;">
+                                    ↑ Sync Now
+                                </button>
+                            </form>
 
-                        <hr class="calendar-divider" />
-
-                        <a asp-controller="Calendar" asp-action="ExportICS" class="calendar-sync-btn" style="display:inline-block;text-decoration:none;text-align:center;">
-                            ⬇ Export to Calendar (.ics)
-                        </a>
-
-                        <button type="button" class="calendar-disconnect-btn" onclick="showCalendarToast(@(isCalendarConnected ? "'Calendar disconnected successfully.'" : "'No calendar is currently connected.'"), @(isCalendarConnected ? "'success'" : "'warn'"))">
-                            Disconnect Calendar
-                        </button>
-
-                        <p class="calendar-help-text">
-                            Remove calendar connection. Events will not be deleted from StudyPlanner.
-                        </p>
-
-                        <div id="calendar-toast" style="display:none;margin-top:14px;padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.5;"></div>
-                    </div>
-                </section>
-
-                <section class="calendar-section">
-                    <div class="calendar-section-header">
-                        <h3>Sync Settings</h3>
-                    </div>
-
-                    <div class="calendar-section-body">
-                        <p class="calendar-help-text top-no-margin">
-                            Choose which items to sync with your calendar:
-                        </p>
-
-                        <div class="calendar-check-group">
-
-                            <label class="calendar-check-item">
-                                <input type="checkbox" checked />
-                                <div>
-                                    <strong>Sync Study Sessions</strong>
-                                    <span>Study sessions from your generated plan will appear in your calendar.</span>
-                                </div>
-                            </label>
-
-                            <label class="calendar-check-item">
-                                <input type="checkbox" checked />
-                                <div>
-                                    <strong>Sync Deadlines</strong>
-                                    <span>Task and assignment deadlines will be synced as calendar events.</span>
-                                </div>
-                            </label>
-
-                            <label class="calendar-check-item">
-                                <input type="checkbox" checked />
-                                <div>
-                                    <strong>Sync Reminders</strong>
-                                    <span>StudyPlanner reminders will create calendar notifications.</span>
-                                </div>
-                            </label>
+                            <p class="calendar-help-text">
+                                Pushes all your tasks (as all-day events) and reminders (as timed events)
+                                to your primary Google Calendar. Existing synced events are updated, not duplicated.
+                            </p>
 
                             <hr class="calendar-divider" />
 
-                            <label class="calendar-check-item">
-                                <input type="checkbox" checked />
+                            <form asp-action="CheckConflictsNow" method="post" style="display:contents;">
+                                <button type="submit" class="calendar-sync-btn"
+                                        style="width:100%;cursor:pointer;background:#f59e0b;">
+                                    ⚡ Check Conflicts Now
+                                </button>
+                            </form>
+
+                            <p class="calendar-help-text">
+                                Manual fallback — use this to check immediately.
+                                @if (lastConflictCheckAt.HasValue)
+                                {
+                                    <span>Last checked: @lastConflictCheckAt.Value.ToLocalTime().ToString("MMM dd, h:mm tt")</span>
+                                }
+                                @if (autoConflictCheckEnabled)
+                                {
+                                    <span>Automatic checking is <strong>on</strong> (every @conflictCheckIntervalMinutes min).</span>
+                                }
+                                else
+                                {
+                                    <span>Automatic checking is <strong>off</strong>.</span>
+                                }
+                            </p>
+
+                            <hr class="calendar-divider" />
+
+                            <form asp-action="Disconnect" method="post" style="display:contents;">
+                                <button type="submit" class="calendar-disconnect-btn"
+                                        onclick="return confirm('Disconnect Google Calendar? Events already synced will not be deleted from Google Calendar.')">
+                                    Disconnect Calendar
+                                </button>
+                            </form>
+
+                            <p class="calendar-help-text">
+                                Removes the connection. Events already in Google Calendar are not deleted.
+                            </p>
+                        }
+
+                    </div>
+                </section>
+
+                @if (isConnected)
+                {
+                    <section class="calendar-section">
+                        <div class="calendar-section-header">
+                            <h3>Smart Scheduling</h3>
+                        </div>
+                        <div class="calendar-section-body">
+
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
                                 <div>
-                                    <strong>Enable Auto-Sync</strong>
-                                    <span>Automatically sync changes when Google Calendar integration is active.</span>
+                                    <strong style="font-size:14px;color:#111827;">Auto-Reschedule</strong>
+                                    <p style="font-size:12px;color:#6b7280;margin:2px 0 0;">
+                                        Automatically suggest new times when conflicts are detected.
+                                    </p>
+                                </div>
+                                <button id="btn-auto-reschedule"
+                                        data-enabled="@autoRescheduleEnabled.ToString().ToLower()"
+                                        onclick="toggleSetting('/Calendar/ToggleAutoReschedule', 'btn-auto-reschedule', 'Auto-Reschedule')"
+                                        style="background: @(autoRescheduleEnabled ? "#6366f1" : "#e5e7eb");
+                                               color: @(autoRescheduleEnabled ? "#fff" : "#6b7280");
+                                               border: none; border-radius: 20px;
+                                               padding: 5px 14px; font-size: 12px; font-weight: 600;
+                                               cursor: pointer; transition: background 0.2s;">
+                                    @(autoRescheduleEnabled ? "ON" : "OFF")
+                                </button>
+                            </div>
+
+                            <p class="calendar-help-text" style="margin-top:0;">
+                                When enabled, StudyPlanner checks your Google Calendar before scheduling
+                                and warns you if a study session conflicts with an existing event.
+                            </p>
+
+                            <hr class="calendar-divider" />
+
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
+                                <div>
+                                    <strong style="font-size:14px;color:#111827;">Automatic Conflict Checking</strong>
+                                    <p style="font-size:12px;color:#6b7280;margin:2px 0 0;">
+                                        Automatically scans for conflicts when you open calendar pages and every @conflictCheckIntervalMinutes minutes.
+                                    </p>
+                                </div>
+                                <button id="btn-auto-conflict"
+                                        data-enabled="@autoConflictCheckEnabled.ToString().ToLower()"
+                                        onclick="toggleSetting('/Calendar/ToggleAutoConflictCheck', 'btn-auto-conflict', 'Automatic Conflict Checking')"
+                                        style="background: @(autoConflictCheckEnabled ? "#6366f1" : "#e5e7eb");
+                                               color: @(autoConflictCheckEnabled ? "#fff" : "#6b7280");
+                                               border: none; border-radius: 20px;
+                                               padding: 5px 14px; font-size: 12px; font-weight: 600;
+                                               cursor: pointer; transition: background 0.2s;">
+                                    @(autoConflictCheckEnabled ? "ON" : "OFF")
+                                </button>
+                            </div>
+
+                            <p class="calendar-help-text" style="margin-top:0;">
+                                Turn off to only check conflicts manually using the <strong>Check Conflicts Now</strong> button.
+                            </p>
+
+                        </div>
+                    </section>
+                }
+
+                <section class="calendar-section">
+                    <div class="calendar-section-header">
+                        <h3>What Gets Synced</h3>
+                    </div>
+
+                    <div class="calendar-section-body">
+                        <div class="calendar-check-group">
+
+                            <label class="calendar-check-item">
+                                <input type="checkbox" checked disabled />
+                                <div>
+                                    <strong>Tasks as All-Day Events</strong>
+                                    <span>Each task appears on its due date in Google Calendar.</span>
+                                </div>
+                            </label>
+
+                            <label class="calendar-check-item">
+                                <input type="checkbox" checked disabled />
+                                <div>
+                                    <strong>Reminders as Timed Events</strong>
+                                    <span>Reminders appear at their scheduled time with a pop-up alert.</span>
+                                </div>
+                            </label>
+
+                            <label class="calendar-check-item">
+                                <input type="checkbox" checked disabled />
+                                <div>
+                                    <strong>Duplicate Prevention</strong>
+                                    <span>Re-syncing updates existing events instead of creating new ones.</span>
                                 </div>
                             </label>
 
@@ -202,6 +328,60 @@
             <!-- Right column -->
             <div class="calendar-right-column">
 
+                @if (isConnected && conflictCount > 0)
+                {
+                    <section class="calendar-section" style="border-color:#fca5a5;">
+                        <div class="calendar-section-header" style="background:#fff5f5;">
+                            <h3 style="color:#b91c1c;">⚠ Conflicts Detected (@conflictCount)</h3>
+                        </div>
+                        <div class="calendar-section-body">
+                            <p style="font-size:13px;color:#6b7280;margin:0 0 12px;">
+                                The following reminders overlap with events in your Google Calendar:
+                            </p>
+                            @foreach (var conflict in conflicts)
+                            {
+                                var itemTitle = conflict.StudyPlannerTitle.Length > 0
+                                    ? conflict.StudyPlannerTitle
+                                    : conflict.Reminder?.Task?.Title ?? "Study Session";
+                                var itemType = conflict.StudyPlannerItemType == "Task" ? "Task" : "Reminder";
+                                var conflictDate = conflict.StudyPlannerItemType == "Task"
+                                    ? conflict.ConflictStart.ToLocalTime().ToString("MMM dd")
+                                    : conflict.ConflictStart.ToLocalTime().ToString("MMM dd, h:mm tt");
+                                <div style="background:#fff5f5;border:1px solid #fecaca;border-radius:8px;
+                                            padding:10px 14px;margin-bottom:8px;">
+                                    <div style="font-weight:600;font-size:13px;color:#991b1b;">
+                                        @itemType: @itemTitle
+                                    </div>
+                                    <div style="font-size:12px;color:#6b7280;margin-top:3px;">
+                                        Conflicts with: <strong>@conflict.ConflictingEventTitle</strong>
+                                    </div>
+                                    <div style="font-size:11px;color:#9ca3af;margin-top:2px;">
+                                        @conflictDate
+                                    </div>
+                                </div>
+                            }
+                            <a asp-controller="Calendar" asp-action="ViewCalendar"
+                               style="display:inline-block;margin-top:8px;font-size:13px;color:#6366f1;text-decoration:none;font-weight:600;">
+                                View on Calendar →
+                            </a>
+                        </div>
+                    </section>
+                }
+                else if (isConnected && lastConflictCheckAt.HasValue)
+                {
+                    <section class="calendar-section">
+                        <div class="calendar-section-header">
+                            <h3 style="color:#16a34a;">✓ No Conflicts</h3>
+                        </div>
+                        <div class="calendar-section-body">
+                            <p style="font-size:13px;color:#6b7280;margin:0;">
+                                No scheduling conflicts detected.
+                                Last checked: @lastConflictCheckAt.Value.ToLocalTime().ToString("MMM dd, h:mm tt")
+                            </p>
+                        </div>
+                    </section>
+                }
+
                 <section class="calendar-section">
                     <div class="calendar-section-header">
                         <h3>Calendar Items Preview</h3>
@@ -209,57 +389,75 @@
 
                     <div class="calendar-section-body">
                         <p class="calendar-help-text top-no-margin">
-                            These are your StudyPlanner reminders. They will only sync to Google Calendar after connection is added.
+                            Upcoming reminders that will be synced to Google Calendar:
                         </p>
 
-                        @if (previewItems.Count == 0)
+                        @if (reminders.Count == 0)
                         {
                             <div class="calendar-preview-empty">
-                                No reminders available to preview yet.
+                                No reminders yet. Add some from the Reminders page.
                             </div>
                         }
                         else
                         {
-                            @foreach (var item in previewItems)
+                            @foreach (var item in reminders)
                             {
+                                var synced = !string.IsNullOrEmpty(item.GoogleCalendarEventId);
                                 <div class="calendar-preview-card reminder">
                                     <div class="calendar-preview-top">
                                         <div>
                                             <strong>Reminder</strong>
-                                            <span>StudyPlanner Alert</span>
+                                            @if (synced)
+                                            {
+                                                <span style="color:#16a34a;font-size:11px;margin-left:6px;">✓ synced</span>
+                                            }
+                                            else
+                                            {
+                                                <span style="color:#9ca3af;font-size:11px;margin-left:6px;">not synced</span>
+                                            }
                                         </div>
                                     </div>
 
-                                    <h4>Task @item.TaskId</h4>
-                                    <p>Reminder from StudyPlanner</p>
+                                    <h4>@(item.Task?.Title ?? $"Task {item.TaskId}")</h4>
                                     <small>
                                         @item.ReminderDateTime.ToString("ddd, MMM dd") ·
                                         @item.ReminderDateTime.ToString("h:mm tt")
                                     </small>
                                 </div>
                             }
-
-                            <p class="calendar-help-text">
-                                This is only a preview. Nothing is sent to Google Calendar until real sync is connected.
-                            </p>
                         }
                     </div>
                 </section>
+
+                @if (!isConnected)
+                {
+                    <section class="calendar-section">
+                        <div class="calendar-section-header">
+                            <h3>How to Set Up</h3>
+                        </div>
+                        <div class="calendar-section-body">
+                            <ol style="font-size:13px;line-height:1.8;color:var(--sp-text-secondary);padding-left:18px;margin:0;">
+                                <li>Click <strong>Connect Google Calendar</strong> above.</li>
+                                <li>Sign in with your Google account and grant calendar access.</li>
+                                <li>You'll be redirected back here automatically.</li>
+                                <li>Click <strong>Sync Now</strong> to push your tasks and reminders.</li>
+                                <li>Click <strong>Check Conflicts Now</strong> to detect scheduling conflicts.</li>
+                            </ol>
+                        </div>
+                    </section>
+                }
 
             </div>
 
         </div>
 
-        @if (isCalendarConnected)
+        @if (isConnected)
         {
             <div class="calendar-success-box">
                 <div class="calendar-success-icon">✓</div>
-
                 <div>
-                    <strong>Sync Successful</strong>
-                    <p>
-                        Your StudyPlanner calendar data has been synced successfully.
-                    </p>
+                    <strong>Google Calendar Connected</strong>
+                    <p>Click <strong>Sync Now</strong> to push your latest tasks and reminders, or <strong>View Calendar</strong> to see everything in one view.</p>
                 </div>
             </div>
         }
@@ -267,32 +465,100 @@
         {
             <div class="calendar-warning-box">
                 <div class="calendar-warning-icon">!</div>
-
                 <div>
                     <strong>Google Calendar Not Connected</strong>
-                    <p>
-                        Calendar sync is not active yet. Connect Google Calendar before syncing.
-                    </p>
+                    <p>Connect your Google account to start syncing tasks and reminders automatically.</p>
                 </div>
             </div>
         }
 
+        </div><!-- /page-container -->
     </main>
 </div>
 
+<!-- Toast notification for AJAX toggle feedback -->
+<div id="toggle-toast" style="
+    display: none;
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    z-index: 9999;
+    padding: 12px 20px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    transition: opacity 0.3s;
+    min-width: 220px;
+    max-width: 320px;">
+</div>
+
 <script>
-    function showCalendarToast(message, type) {
-        var toast = document.getElementById('calendar-toast');
-        if (!toast) return;
+    var _toastTimer = null;
+
+    // Show a small toast at the bottom-right corner, then fade it out after 3 seconds.
+    function showToast(message, isError) {
+        var toast = document.getElementById('toggle-toast');
         toast.textContent = message;
-        toast.style.display = 'block';
-        if (type === 'success') {
-            toast.style.background = '#dcfce7'; toast.style.border = '1px solid #86efac'; toast.style.color = '#166534';
-        } else if (type === 'warn') {
-            toast.style.background = '#fef9c3'; toast.style.border = '1px solid #fde047'; toast.style.color = '#854d0e';
+        if (isError) {
+            toast.style.background    = '#fee2e2';
+            toast.style.color         = '#991b1b';
+            toast.style.borderColor   = '#fca5a5';
         } else {
-            toast.style.background = '#eff6ff'; toast.style.border = '1px solid #93c5fd'; toast.style.color = '#1e40af';
+            toast.style.background    = '#dcfce7';
+            toast.style.color         = '#166534';
+            toast.style.borderColor   = '#86efac';
         }
-        setTimeout(function () { toast.style.display = 'none'; }, 5000);
+        toast.style.display  = 'block';
+        toast.style.opacity  = '1';
+        clearTimeout(_toastTimer);
+        _toastTimer = setTimeout(function () {
+            toast.style.opacity = '0';
+            setTimeout(function () { toast.style.display = 'none'; }, 300);
+        }, 3000);
+    }
+
+    // Update a toggle button's visual state to match the new enabled value.
+    function setToggleState(btn, enabled) {
+        btn.dataset.enabled  = enabled ? 'true' : 'false';
+        btn.textContent      = enabled ? 'ON' : 'OFF';
+        btn.style.background = enabled ? '#6366f1' : '#e5e7eb';
+        btn.style.color      = enabled ? '#fff'    : '#6b7280';
+    }
+
+    // Called when a toggle button is clicked.
+    // Immediately flips the button (optimistic update), then confirms with the server via fetch().
+    // If the server fails, the button is flipped back and an error toast is shown.
+    async function toggleSetting(url, btnId, label) {
+        var btn        = document.getElementById(btnId);
+        var wasEnabled = btn.dataset.enabled === 'true';
+        var newEnabled = !wasEnabled;
+
+        // Optimistic update — flip immediately so the UI feels instant
+        setToggleState(btn, newEnabled);
+        btn.disabled = true;
+
+        try {
+            var resp = await fetch(url, { method: 'POST' });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            var data = await resp.json();
+
+            if (data.success) {
+                // Confirm the server's returned state (source of truth)
+                setToggleState(btn, data.enabled);
+                showToast(label + ' updated', false);
+            } else {
+                // Server rejected — revert
+                setToggleState(btn, wasEnabled);
+                showToast('Could not save setting. Please try again.', true);
+            }
+        } catch (err) {
+            // Network error or unexpected response — revert
+            setToggleState(btn, wasEnabled);
+            showToast('Could not reach server. Please try again.', true);
+        } finally {
+            btn.disabled = false;
+        }
     }
 </script>

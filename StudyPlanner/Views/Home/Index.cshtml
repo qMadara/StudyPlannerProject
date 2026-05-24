@@ -27,7 +27,7 @@
             <div class="wire-profile-avatar"></div>
             <div>
                 <div class="wire-profile-name">@Model.FullName</div>
-                <a asp-controller="Settings" asp-action="Index" class="wire-profile-link" style="text-decoration:none;">View Profile</a>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
             </div>
         </div>
     </aside>
@@ -38,10 +38,7 @@
             <div class="wire-top-icons" style="position:relative;">
                 <div class="wire-icon-box" id="bell-btn" onclick="toggleNotifications()" title="Notifications" style="cursor:pointer;position:relative;">
                     🔔
-                    @if (Model.Notifications.Any())
-                    {
-                        <span style="position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;border-radius:50%;font-size:11px;font-weight:700;width:18px;height:18px;display:flex;align-items:center;justify-content:center;line-height:1;">@(Model.Notifications.Count > 9 ? "9+" : Model.Notifications.Count.ToString())</span>
-                    }
+                    <span id="notif-badge" style="position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;border-radius:50%;font-size:11px;font-weight:700;width:18px;height:18px;display:@(Model.UnreadCount > 0 ? "flex" : "none");align-items:center;justify-content:center;line-height:1;">@(Model.UnreadCount > 9 ? "9+" : Model.UnreadCount.ToString())</span>
                 </div>
                 <a asp-controller="Settings" asp-action="Index" class="wire-icon-box" title="Settings" style="text-decoration:none;">⚙</a>
 
@@ -49,10 +46,7 @@
                 <div id="notif-panel" style="display:none;position:absolute;top:calc(100% + 8px);right:0;width:340px;background:var(--sp-surface);border:1px solid var(--sp-border);border-radius:14px;box-shadow:var(--sp-shadow-lg);z-index:1000;overflow:hidden;">
                     <div style="padding:14px 16px;border-bottom:1px solid var(--sp-border);display:flex;justify-content:space-between;align-items:center;">
                         <strong style="font-size:14px;">Notifications</strong>
-                        @if (Model.Notifications.Any())
-                        {
-                            <span style="font-size:12px;color:var(--sp-text-secondary);">@Model.Notifications.Count unread</span>
-                        }
+                        <span id="notif-unread-label" style="font-size:12px;color:var(--sp-text-secondary);display:@(Model.UnreadCount > 0 ? "inline" : "none");">@Model.UnreadCount unread</span>
                     </div>
                     <div style="max-height:320px;overflow-y:auto;">
                         @if (!Model.Notifications.Any())
@@ -115,6 +109,7 @@
         </section>
 
         <section class="wire-middle-grid">
+            <div style="display:flex;flex-direction:column;gap:20px;min-width:0;">
             <div class="wire-panel wire-schedule-panel">
                 <div class="wire-panel-header">
                     <h3>Weekly Schedule</h3>
@@ -141,6 +136,64 @@
                 }
             </div>
 
+            <div class="wire-panel">
+                <div class="wire-panel-header" style="padding:14px 20px;display:flex;justify-content:space-between;align-items:center;">
+                    <h3 style="margin:0;font-size:15px;">Study Progress</h3>
+                    <a asp-controller="Progress" asp-action="Index" style="font-size:13px;font-weight:600;">View →</a>
+                </div>
+                <div style="padding:16px 20px;">
+                    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;">
+                        <div style="text-align:center;padding:10px 8px;background:var(--sp-primary-bg);border-radius:10px;">
+                            <div style="font-size:20px;font-weight:800;color:var(--sp-primary);">@Model.TotalTasks</div>
+                            <div style="font-size:10px;color:var(--sp-primary);font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;">Total</div>
+                        </div>
+                        <div style="text-align:center;padding:10px 8px;background:#dcfce7;border-radius:10px;">
+                            <div style="font-size:20px;font-weight:800;color:#16a34a;">@Model.CompletedTaskCount</div>
+                            <div style="font-size:10px;color:#16a34a;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;">Done</div>
+                        </div>
+                        <div style="text-align:center;padding:10px 8px;background:#fef3c7;border-radius:10px;">
+                            <div style="font-size:20px;font-weight:800;color:#d97706;">@(Model.TotalTasks - Model.CompletedTaskCount)</div>
+                            <div style="font-size:10px;color:#d97706;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;">Remaining</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                        <span style="font-size:12px;font-weight:600;color:var(--sp-text-secondary);">Completion rate</span>
+                        <span style="font-size:12px;font-weight:700;color:var(--sp-primary);">@(Model.ProgressPercentage.ToString("0"))%</span>
+                    </div>
+                    <div class="progress-bar-track" style="height:8px;">
+                        <div class="progress-bar-fill" style="width:@(Model.ProgressPercentage.ToString("0"))%;height:100%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="wire-panel">
+                <div class="wire-panel-header" style="padding:14px 20px;display:flex;justify-content:space-between;align-items:center;">
+                    <h3 style="margin:0;font-size:15px;">Upcoming Deadlines</h3>
+                    <a asp-controller="Task" asp-action="Index" style="font-size:13px;font-weight:600;">View All →</a>
+                </div>
+                <div style="padding:4px 0 8px;">
+                    @if (!Model.PriorityTasks.Any())
+                    {
+                        <p style="font-size:13px;color:var(--sp-text-secondary);text-align:center;padding:16px 20px;">No upcoming tasks — you're all caught up!</p>
+                    }
+                    else
+                    {
+                        @foreach (var t2 in Model.PriorityTasks.Take(3))
+                        {
+                            var deadlineBadge = t2.Priority.ToLower() == "high" ? "high" : "medium";
+                            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border-bottom:1px solid var(--sp-border);">
+                                <div style="min-width:0;flex:1;padding-right:10px;">
+                                    <div style="font-size:13px;font-weight:600;color:var(--sp-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@t2.Title</div>
+                                    <div style="font-size:11px;color:var(--sp-text-secondary);margin-top:2px;">@t2.DueText</div>
+                                </div>
+                                <span class="wire-badge @deadlineBadge" style="font-size:11px;padding:3px 10px;flex-shrink:0;">@t2.Priority</span>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+            </div>
+
             <div class="wire-panel wire-focus-panel">
                 <h3>Focus Now</h3>
 
@@ -152,7 +205,7 @@
                 </div>
 
                 <div class="wire-ai-box">
-                    <h4>AI Recommendations</h4>
+                    <h4>Smart Tips</h4>
 
                     @if (Model.AIRecommendations.Any())
                     {
@@ -214,11 +267,40 @@
     </main>
 </div>
 
+@if (TempData["IsFirstLogin"]?.ToString() == "true")
+{
+    <script>
+        // Boot the guided tour on first login. The tour engine lives in _Layout.cshtml
+        // and auto-runs whenever sessionStorage['sp-tour-active'] === '1'.
+        sessionStorage.setItem('sp-tour-active', '1');
+        sessionStorage.setItem('sp-tour-step', '0');
+    </script>
+}
+
 <script>
     function toggleNotifications() {
         var panel = document.getElementById('notif-panel');
-        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        var isOpening = panel.style.display === 'none' || panel.style.display === '';
+        panel.style.display = isOpening ? 'block' : 'none';
+
+        if (isOpening) {
+            var badge = document.getElementById('notif-badge');
+            var label = document.getElementById('notif-unread-label');
+            if (badge && badge.style.display !== 'none') {
+                fetch('/Reminder/MarkNotificationsAsRead', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    badge.style.display = 'none';
+                    if (label) label.style.display = 'none';
+                })
+                .catch(function () { /* silent — badge will clear on next page load */ });
+            }
+        }
     }
+
     document.addEventListener('click', function (e) {
         var btn = document.getElementById('bell-btn');
         var panel = document.getElementById('notif-panel');

@@ -158,71 +158,179 @@ Return ONLY a raw JSON array — no markdown, no explanation:
         public async Task<List<GeneratedQuestion>> GenerateQuizAsync(
             string topicTitle, string topicContent, int questionCount = 7)
         {
-            // Try AI first if key is present
-            if (!string.IsNullOrEmpty(_apiKey))
+            var trimmedContent = topicContent.Length > 5000
+                ? topicContent.Substring(0, 5000)
+                : topicContent;
+
+            var prompt = BuildQuizPrompt(topicTitle, trimmedContent, questionCount);
+
+            // ── 1. Try Groq first (primary provider — avoids Gemini rate limits) ──
+            var groqKey = _configuration["Groq:ApiKey"] ?? "";
+            if (!string.IsNullOrEmpty(groqKey))
             {
-                var trimmedContent = topicContent.Length > 5000
-                    ? topicContent.Substring(0, 5000)
-                    : topicContent;
+                _logger.LogInformation("[Quiz][Groq] Calling Groq — title: {Title}, {Chars} chars", topicTitle, trimmedContent.Length);
+                var groqRaw = await CallGroqQuizAsync(groqKey, prompt);
+                _logger.LogInformation("[Quiz][Groq] Raw response — length={Len}, preview={Preview}",
+                    groqRaw?.Length ?? 0,
+                    groqRaw == null ? "(null)" : groqRaw.Length > 1000 ? groqRaw.Substring(0, 1000) : groqRaw);
 
-                var prompt = $@"You are a university-level exam question writer. Generate exactly {questionCount} exam-standard multiple-choice questions based on the topic and content below.
-
-TOPIC: {topicTitle}
-CONTENT: {trimmedContent}
-
-STRICT RULES — follow every rule exactly:
-1. Every question MUST present a realistic scenario or situation that requires APPLYING knowledge, not just recalling facts.
-2. Do NOT write fill-in-the-blank questions or questions with obvious one-word answers.
-3. Do NOT copy or closely paraphrase sentences directly from the content.
-4. All four answer options must be realistic and plausible — wrong answers must be believable, not obviously wrong.
-5. Difficulty level: medium to hard. Test genuine understanding.
-6. Question types to use:
-   - ""A [person/organisation] is facing [problem]. Which approach is most appropriate?""
-   - ""Which of the following best explains why [concept] matters in [context]?""
-   - ""A [student/analyst/manager] needs to [goal]. What should they do first?""
-   - ""Which statement most accurately describes the difference between [X] and [Y]?""
-   - ""In which situation would [concept] be LEAST suitable?""
-
-For each question return ALL of these exact JSON fields:
-- question: The scenario-based question (at least 20 words)
-- optionA: First answer option (specific, not vague)
-- optionB: Second answer option (specific, not vague)
-- optionC: Third answer option (specific, not vague)
-- optionD: Fourth answer option (specific, not vague)
-- correctAnswer: Exactly ""A"", ""B"", ""C"", or ""D""
-- feedback: One clear sentence explaining WHY the correct answer is right and what principle it demonstrates
-
-Return ONLY a valid JSON array, no markdown, no explanation:
-[{{""question"":""..."",""optionA"":""..."",""optionB"":""..."",""optionC"":""..."",""optionD"":""..."",""correctAnswer"":""B"",""feedback"":""...""}}]";
-
-                var result = await CallGeminiAsync(prompt);
-
-                if (!string.IsNullOrWhiteSpace(result) && result != "[]" && !result.StartsWith("__ERROR__"))
+                if (!string.IsNullOrWhiteSpace(groqRaw) && !groqRaw.StartsWith("__ERROR__") && groqRaw != "[]")
                 {
-                    try
+                    var groqQuestions = ParseQuizResponse(groqRaw, "Groq");
+                    if (groqQuestions.Count > 0)
                     {
-                        var aiQuestions = JsonSerializer.Deserialize<List<GeneratedQuestion>>(result, new JsonSerializerOptions
-                        {
-                            PropertyNameCaseInsensitive = true
-                        });
-                        if (aiQuestions != null && aiQuestions.Count > 0)
-                        {
-                            _logger.LogInformation("AI generated {Count} quiz questions", aiQuestions.Count);
-                            return aiQuestions;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Failed to parse quiz AI response: {Response}",
-                            result?.Length > 300 ? result.Substring(0, 300) : result);
+                        _logger.LogInformation("[Quiz][Groq] Success — {Count} questions.", groqQuestions.Count);
+                        return groqQuestions;
                     }
                 }
-
-                _logger.LogWarning("AI quiz generation failed (result={Result}), using local fallback", result);
+                _logger.LogWarning("[Quiz][Groq] Groq returned no usable questions — falling back to Gemini.");
+            }
+            else
+            {
+                _logger.LogWarning("[Quiz] Groq API key not configured — skipping Groq.");
             }
 
-            // Local fallback — always produces questions, never fails
-            return LocalQuizGenerator.Generate(topicTitle, topicContent, questionCount);
+            // ── 2. Fall back to Gemini ──────────────────────────────────────────
+            if (string.IsNullOrEmpty(_apiKey))
+            {
+                _logger.LogError("[Quiz] Neither Groq nor Gemini key configured — cannot generate quiz.");
+                return new List<GeneratedQuestion>();
+            }
+
+            _logger.LogInformation("[Quiz][Gemini] Calling Gemini fallback — title: {Title}", topicTitle);
+            var geminiRaw = await CallGeminiAsync(prompt);
+            _logger.LogInformation("[Quiz][Gemini] Raw response — length={Len}, preview={Preview}",
+                geminiRaw?.Length ?? 0,
+                geminiRaw == null ? "(null)" : geminiRaw.Length > 1000 ? geminiRaw.Substring(0, 1000) : geminiRaw);
+
+            if (geminiRaw == "__ERROR__429")
+            {
+                _logger.LogError("[Quiz][Gemini] Rate limited (429). Both Groq and Gemini are unavailable.");
+                return new List<GeneratedQuestion>();
+            }
+
+            if (geminiRaw != null && geminiRaw.StartsWith("__ERROR__"))
+            {
+                _logger.LogError("[Quiz][Gemini] API error: {Error}", geminiRaw);
+                return new List<GeneratedQuestion>();
+            }
+
+            if (string.IsNullOrWhiteSpace(geminiRaw) || geminiRaw == "[]")
+            {
+                _logger.LogWarning("[Quiz][Gemini] Empty response.");
+                return new List<GeneratedQuestion>();
+            }
+
+            var geminiQuestions = ParseQuizResponse(geminiRaw, "Gemini");
+            _logger.LogInformation("[Quiz][Gemini] {Count} questions parsed.", geminiQuestions.Count);
+            return geminiQuestions;
+        }
+
+        private static string BuildQuizPrompt(string topicTitle, string topicContent, int questionCount) =>
+            $@"You are a quiz question writer. Generate multiple-choice questions that test understanding of the study material provided below.
+
+MATERIAL TITLE: {topicTitle}
+
+MATERIAL TEXT:
+{topicContent}
+
+GUIDELINES:
+1. Each question must test a concept, fact, or idea that is present in the MATERIAL TEXT above.
+2. You may paraphrase and rephrase ideas — questions do not need to be word-for-word from the text.
+3. Do not ask about topics that are entirely absent from the material.
+4. Focus on the most important ideas in the material.
+5. If the material has limited content, generate fewer questions rather than inventing unrelated content.
+6. If the MATERIAL TEXT is insufficient for even 1 question, return an empty JSON array: []
+
+Generate up to {questionCount} multiple-choice questions. For each question provide ALL of these JSON fields:
+- question: A clear question (at least 15 words) testing understanding of the material
+- optionA, optionB, optionC, optionD: Four distinct answer options
+- correctAnswer: Exactly ""A"", ""B"", ""C"", or ""D""
+- feedback: One sentence explaining why the correct answer is right
+
+Return ONLY a valid JSON array — no markdown, no explanation, no commentary:
+[{{""question"":""..."",""optionA"":""..."",""optionB"":""..."",""optionC"":""..."",""optionD"":""..."",""correctAnswer"":""B"",""feedback"":""...""}}]";
+
+        private List<GeneratedQuestion> ParseQuizResponse(string result, string provider)
+        {
+            try
+            {
+                var aiQuestions = JsonSerializer.Deserialize<List<GeneratedQuestion>>(result, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+                if (aiQuestions != null && aiQuestions.Count > 0)
+                {
+                    _logger.LogInformation("[Quiz][{Provider}] Parsed {Count} questions.", provider, aiQuestions.Count);
+                    return aiQuestions;
+                }
+                _logger.LogWarning("[Quiz][{Provider}] JSON parsed but 0 questions. Response: {Resp}",
+                    provider, result.Length > 400 ? result.Substring(0, 400) : result);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Quiz][{Provider}] JSON parse failed. Response: {Resp}",
+                    provider, result.Length > 400 ? result.Substring(0, 400) : result);
+            }
+            return new List<GeneratedQuestion>();
+        }
+
+        private async Task<string> CallGroqQuizAsync(string apiKey, string prompt)
+        {
+            const string url = "https://api.groq.com/openai/v1/chat/completions";
+
+            var requestBody = new
+            {
+                model = "llama-3.1-8b-instant",
+                messages = new[]
+                {
+                    new { role = "user", content = prompt }
+                },
+                temperature = 0.7,
+                max_tokens = 4096
+            };
+
+            var json = JsonSerializer.Serialize(requestBody);
+
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, url);
+                request.Headers.Add("Authorization", $"Bearer {apiKey}");
+                request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+
+                var response = await _httpClient.SendAsync(request);
+                var responseText = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogError("[Quiz][Groq] HTTP {StatusCode}: {Body}",
+                        (int)response.StatusCode,
+                        responseText.Length > 300 ? responseText.Substring(0, 300) : responseText);
+                    return $"__ERROR__{(int)response.StatusCode}";
+                }
+
+                using var doc = JsonDocument.Parse(responseText);
+                var text = doc.RootElement
+                    .GetProperty("choices")[0]
+                    .GetProperty("message")
+                    .GetProperty("content")
+                    .GetString() ?? "[]";
+
+                text = text.Trim();
+                if (text.StartsWith("```json"))
+                    text = text.Substring(7);
+                else if (text.StartsWith("```"))
+                    text = text.Substring(3);
+                if (text.EndsWith("```"))
+                    text = text.Substring(0, text.Length - 3);
+
+                return text.Trim();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Quiz][Groq] Request exception.");
+                return "__ERROR__GROQ_EXCEPTION";
+            }
         }
 
         public async Task<string> GeneratePracticeExerciseAsync(string materialTitle, string materialContent)
@@ -642,40 +750,189 @@ Example item: {""moduleId"": 1, ""moduleName"": ""Database Systems"", ""title"":
         public async Task<string> ChatAsync(string userMessage)
         {
             var groqKey = _configuration["Groq:ApiKey"] ?? "";
-
-            if (!string.IsNullOrEmpty(groqKey))
+            if (string.IsNullOrEmpty(groqKey))
             {
-                try
-                {
-                    return await CallGroqAsync(userMessage, groqKey);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Groq chat failed, falling back to Gemini");
-                }
+                _logger.LogError("[StudyBot] Groq API key missing from appsettings.json (Groq:ApiKey)");
+                return "StudyBot is not configured yet. Please add a Groq API key in appsettings.json.";
             }
 
-            // Fallback: Gemini
-            var prompt = "You are StudyBot, a helpful AI assistant in a study planner app. " +
-                         "Answer the student's question concisely (3-5 sentences) in plain text only. " +
-                         "User: " + userMessage;
             try
             {
-                var result = await CallGeminiAsync(prompt);
-                if (string.IsNullOrWhiteSpace(result) || result == "[]" || result.StartsWith("__ERROR__"))
-                {
-                    _logger.LogWarning("Chat call failed. Raw result: {Result}", result);
-                    if (result == "__ERROR__429")
-                        return "The AI is temporarily rate-limited. Please wait a minute and try again, or add a Groq API key in appsettings.json for unlimited free chat.";
-                    return "I'm having trouble connecting right now. Please try again in a moment.";
-                }
-                result = result.Replace("**", "").Replace("##", "").Replace("# ", "");
-                return result.Trim();
+                return await CallGroqAsync(userMessage, groqKey);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Unexpected error in ChatAsync");
-                return "Sorry, something went wrong. Please try again!";
+                _logger.LogError(ex, "[StudyBot] Groq chat failed for message: {Preview}",
+                    userMessage.Length > 100 ? userMessage.Substring(0, 100) : userMessage);
+                return "I'm having trouble connecting right now. Please try again in a moment.";
+            }
+        }
+
+        public async Task<string> ChatWithHistoryAsync(List<ChatHistoryMessage> history)
+        {
+            if (history == null || history.Count == 0)
+                return "I'm not sure what you'd like to ask. Please type your question.";
+
+            var groqKey = _configuration["Groq:ApiKey"] ?? "";
+            if (string.IsNullOrEmpty(groqKey))
+            {
+                _logger.LogError("[StudyBot] Groq API key missing from appsettings.json (Groq:ApiKey)");
+                return "StudyBot is not configured yet. Please add a Groq API key in appsettings.json.";
+            }
+
+            try
+            {
+                var reply = await CallGroqWithHistoryAsync(history, groqKey);
+                _logger.LogInformation("[StudyBot] Groq responded ({Length} chars, {Count} messages in context)",
+                    reply.Length, history.Count);
+                return reply;
+            }
+            catch (Exception ex)
+            {
+                var lastMsg = history.LastOrDefault(m => m.Role == "user")?.Content ?? "(none)";
+                var preview = lastMsg.Length > 120 ? lastMsg.Substring(0, 120) : lastMsg;
+                _logger.LogError(ex, "[StudyBot] Groq chat failed. User message: {Preview}", preview);
+                return "I'm having trouble connecting right now. Please try again in a moment.";
+            }
+        }
+
+        private async Task<string> CallGroqWithHistoryAsync(List<ChatHistoryMessage> history, string apiKey)
+        {
+            const string url = "https://api.groq.com/openai/v1/chat/completions";
+            var now = DateTime.Now;
+            var timeContext = $"Current date: {now:dddd, dd MMMM yyyy}. Current time: {now:h:mm tt}.";
+
+            var lastUserMessage = history.LastOrDefault(m => m.Role == "user")?.Content ?? "";
+            var webContext = "";
+            if (NeedsWebSearch(lastUserMessage))
+            {
+                var searchResult = await SearchDuckDuckGoAsync(lastUserMessage);
+                webContext = !string.IsNullOrWhiteSpace(searchResult)
+                    ? $"\n\nWeb search results:\n{searchResult}"
+                    : "\n\n(Web search returned no results for this query.)";
+            }
+
+            var systemPrompt = $@"You are StudyBot, an AI study assistant built into a student study planner app. You help students with study planning, coursework questions, revision, quizzes, and learning support.
+
+{timeContext}{webContext}
+
+Your style:
+- Warm, direct, and genuinely helpful
+- Engage with the question specifically, not generically
+- Answer in plain flowing sentences — no bullet points, no numbered lists, no markdown, no asterisks
+- Match length to the question: brief for simple questions, thorough for complex ones
+- Treat the student as intelligent
+- You remember this conversation — refer back to what was said earlier when it is relevant
+
+If the current time or date is asked, use the time context above and answer directly.
+If web search results are provided, use them. If they are insufficient, say so and suggest a specific site.";
+
+            // Build messages: system prompt + full conversation history (Groq uses "user"/"assistant" roles)
+            var messages = new List<object> { new { role = "system", content = systemPrompt } };
+            foreach (var msg in history)
+            {
+                var role = msg.Role == "assistant" ? "assistant" : "user";
+                messages.Add(new { role, content = msg.Content });
+            }
+
+            var requestBody = new
+            {
+                model = "llama-3.1-8b-instant",
+                messages,
+                max_tokens = 1024,
+                temperature = 0.85
+            };
+
+            var json = System.Text.Json.JsonSerializer.Serialize(requestBody);
+
+            // Use per-request HttpRequestMessage so the Bearer token is never set on shared DefaultRequestHeaders
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, url);
+            httpRequest.Headers.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+            httpRequest.Content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.SendAsync(httpRequest);
+            var responseText = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var preview = responseText.Length > 300 ? responseText.Substring(0, 300) : responseText;
+                _logger.LogError("[StudyBot] Groq API returned {Status}. Body: {Body}", (int)response.StatusCode, preview);
+                throw new Exception($"Groq API {(int)response.StatusCode}: {preview}");
+            }
+
+            using var doc = System.Text.Json.JsonDocument.Parse(responseText);
+            var reply = doc.RootElement
+                .GetProperty("choices")[0]
+                .GetProperty("message")
+                .GetProperty("content")
+                .GetString() ?? "";
+
+            return reply.Trim();
+        }
+
+        private async Task<string> CallGeminiWithHistoryAsync(List<ChatHistoryMessage> history)
+        {
+            if (string.IsNullOrEmpty(_apiKey)) return "[]";
+
+            var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={_apiKey}";
+
+            // Gemini requires strictly alternating user/model turns starting with user
+            // Map "assistant" -> "model", collapse consecutive same-role messages
+            var contents = new List<object>();
+            string? lastRole = null;
+            foreach (var msg in history)
+            {
+                var geminiRole = msg.Role == "assistant" ? "model" : "user";
+                if (geminiRole == lastRole)
+                {
+                    // Merge with previous entry to avoid same-role consecutive messages
+                    // (just skip duplicates — the last user message is what matters)
+                    continue;
+                }
+                contents.Add(new { role = geminiRole, parts = new[] { new { text = msg.Content } } });
+                lastRole = geminiRole;
+            }
+
+            // Ensure the last content is from "user"
+            if (contents.Count == 0 || (contents.Last() is not { } last))
+                return "[]";
+
+            var requestBody = new
+            {
+                contents,
+                systemInstruction = new
+                {
+                    parts = new[] { new { text = "You are StudyBot, an AI assistant built into a student study planner. Be warm, direct, and genuinely helpful. Answer in plain text only — no bullet points, no markdown, no asterisks. Refer back to earlier parts of the conversation naturally when relevant." } }
+                },
+                generationConfig = new { temperature = 0.85, maxOutputTokens = 1024 }
+            };
+
+            var json = System.Text.Json.JsonSerializer.Serialize(requestBody);
+            var reqContent = new StringContent(json, Encoding.UTF8, "application/json");
+
+            try
+            {
+                var response = await _httpClient.PostAsync(url, reqContent);
+                var responseText = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogError("Gemini (history) HTTP {Status}: {Body}", (int)response.StatusCode, responseText);
+                    return $"__ERROR__{(int)response.StatusCode}";
+                }
+
+                using var doc = System.Text.Json.JsonDocument.Parse(responseText);
+                var candidate = doc.RootElement.GetProperty("candidates")[0];
+                if (!candidate.TryGetProperty("content", out var contentEl)) return "[]";
+
+                var text = contentEl.GetProperty("parts")[0].GetProperty("text").GetString() ?? "";
+                return text.Trim();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error calling Gemini API with history");
+                return "[]";
             }
         }
 
@@ -777,7 +1034,7 @@ If web search results are provided above, use them to answer. If the results are
 
             var requestBody = new
             {
-                model = "llama-3.3-70b-versatile",
+                model = "llama-3.1-8b-instant",
                 messages = new[]
                 {
                     new { role = "system", content = systemPrompt },
@@ -788,17 +1045,20 @@ If web search results are provided above, use them to answer. If the results are
             };
 
             var json = System.Text.Json.JsonSerializer.Serialize(requestBody);
-            var reqContent = new StringContent(json, Encoding.UTF8, "application/json");
-            _httpClient.DefaultRequestHeaders.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
 
-            var response = await _httpClient.PostAsync(url, reqContent);
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, url);
+            httpRequest.Headers.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+            httpRequest.Content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.SendAsync(httpRequest);
             var responseText = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogError("Groq API HTTP {Status}: {Body}", (int)response.StatusCode, responseText);
-                throw new Exception($"Groq API error {(int)response.StatusCode}");
+                var preview = responseText.Length > 300 ? responseText.Substring(0, 300) : responseText;
+                _logger.LogError("[StudyBot] Groq API returned {Status}. Body: {Body}", (int)response.StatusCode, preview);
+                throw new Exception($"Groq API {(int)response.StatusCode}: {preview}");
             }
 
             using var doc = System.Text.Json.JsonDocument.Parse(responseText);

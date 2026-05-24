@@ -16,20 +16,32 @@ namespace StudyPlanner.Controllers
             _context = context;
         }
 
-        public IActionResult Index(string? week)
+        public IActionResult Index(string? week, string? view, string? date)
         {
-            // Determine the Monday of the requested or current week
+            view = view == "daily" ? "daily" : "weekly";
             var today = DateTime.Today;
+            DateTime selectedDate;
             DateTime weekStart;
 
-            if (!string.IsNullOrEmpty(week) && DateTime.TryParse(week, out var parsed))
-                weekStart = parsed.Date;
+            if (view == "daily")
+            {
+                selectedDate = !string.IsNullOrEmpty(date) && DateTime.TryParse(date, out var pd)
+                    ? pd.Date : today;
+                // Monday of the week containing selectedDate
+                int diff = ((int)selectedDate.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+                weekStart = selectedDate.AddDays(-diff);
+            }
             else
-                weekStart = today.AddDays(-(int)today.DayOfWeek == 0 ? 6 : (int)today.DayOfWeek - 1);
-
-            // Snap to Monday
-            while (weekStart.DayOfWeek != DayOfWeek.Monday)
-                weekStart = weekStart.AddDays(-1);
+            {
+                selectedDate = today;
+                if (!string.IsNullOrEmpty(week) && DateTime.TryParse(week, out var pw))
+                    weekStart = pw.Date;
+                else
+                    weekStart = today.AddDays(-(int)today.DayOfWeek == 0 ? 6 : (int)today.DayOfWeek - 1);
+                // Snap to Monday
+                while (weekStart.DayOfWeek != DayOfWeek.Monday)
+                    weekStart = weekStart.AddDays(-1);
+            }
 
             var weekEnd = weekStart.AddDays(6);
 
@@ -60,10 +72,10 @@ namespace StudyPlanner.Controllers
             // Build 7-day structure
             var days = Enumerable.Range(0, 7).Select(i =>
             {
-                var date = weekStart.AddDays(i);
+                var dayDate = weekStart.AddDays(i);
 
                 var dayTasks = tasks
-                    .Where(t => t.DueDate.Date == date)
+                    .Where(t => t.DueDate.Date == dayDate)
                     .Select(t => new ScheduleItemViewModel
                     {
                         Id = t.TaskItemId,
@@ -76,7 +88,7 @@ namespace StudyPlanner.Controllers
                     });
 
                 var dayReminders = reminders
-                    .Where(r => r.ReminderDateTime.Date == date)
+                    .Where(r => r.ReminderDateTime.Date == dayDate)
                     .Select(r =>
                     {
                         var rt = reminderTasks.FirstOrDefault(t => t.TaskItemId == r.TaskId);
@@ -94,8 +106,8 @@ namespace StudyPlanner.Controllers
 
                 return new ScheduleDayViewModel
                 {
-                    Date = date,
-                    IsToday = date == today,
+                    Date = dayDate,
+                    IsToday = dayDate == today,
                     Items = dayTasks.Concat(dayReminders)
                                    .OrderBy(x => x.Type)
                                    .ToList()
@@ -103,6 +115,24 @@ namespace StudyPlanner.Controllers
             }).ToList();
 
             var allItems = days.SelectMany(d => d.Items).ToList();
+
+            // Navigation URLs — depend on view mode
+            if (view == "daily")
+            {
+                ViewBag.PrevUrl   = Url.Action("Index", new { view = "daily",  date = selectedDate.AddDays(-1).ToString("yyyy-MM-dd") });
+                ViewBag.NextUrl   = Url.Action("Index", new { view = "daily",  date = selectedDate.AddDays(1).ToString("yyyy-MM-dd") });
+                ViewBag.DailyUrl  = Url.Action("Index", new { view = "daily",  date = selectedDate.ToString("yyyy-MM-dd") });
+                ViewBag.WeeklyUrl = Url.Action("Index", new { view = "weekly", week = weekStart.ToString("yyyy-MM-dd") });
+            }
+            else
+            {
+                ViewBag.PrevUrl   = Url.Action("Index", new { view = "weekly", week = weekStart.AddDays(-7).ToString("yyyy-MM-dd") });
+                ViewBag.NextUrl   = Url.Action("Index", new { view = "weekly", week = weekStart.AddDays(7).ToString("yyyy-MM-dd") });
+                ViewBag.DailyUrl  = Url.Action("Index", new { view = "daily",  date = today.ToString("yyyy-MM-dd") });
+                ViewBag.WeeklyUrl = Url.Action("Index", new { view = "weekly", week = weekStart.ToString("yyyy-MM-dd") });
+            }
+            ViewBag.CurrentView  = view;
+            ViewBag.SelectedDate = selectedDate;
 
             var model = new ScheduleViewModel
             {

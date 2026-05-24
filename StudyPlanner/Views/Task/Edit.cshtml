@@ -24,6 +24,14 @@
             <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
             <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
         </nav>
+
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
     </aside>
 
     <main class="wire-main">
@@ -96,6 +104,9 @@
                         <span asp-validation-for="Status" class="validation-message"></span>
                     </div>
 
+                    <!-- Hidden flag: set to "true" by the modal to let the form submit without re-checking -->
+                    <input type="hidden" id="skipConflictCheck" name="skipConflictCheck" value="false" />
+
                     <div class="task-form-buttons">
                         <button type="submit" class="save-task-btn">Save Changes</button>
                         <a asp-controller="Task" asp-action="Index" class="cancel-task-btn">Cancel</a>
@@ -106,3 +117,221 @@
         </div>
     </main>
 </div>
+
+<!-- ── Google Calendar conflict modal ─────────────────────────────────────── -->
+<style>
+    .tce-overlay {
+        display: none;
+        position: fixed; inset: 0;
+        background: rgba(0,0,0,0.45);
+        z-index: 3000;
+        align-items: center;
+        justify-content: center;
+    }
+    .tce-overlay.open { display: flex; }
+
+    .tce-box {
+        background: #fff;
+        border-radius: 14px;
+        padding: 28px 28px 22px;
+        width: 100%;
+        max-width: 460px;
+        box-shadow: 0 8px 32px rgba(99,102,241,0.18);
+        animation: tce-in 0.18s ease;
+    }
+    @@keyframes tce-in {
+        from { opacity:0; transform:translateY(-12px); }
+        to   { opacity:1; transform:translateY(0); }
+    }
+
+    .tce-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #6366f1;
+        margin: 0 0 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .tce-body {
+        font-size: 14px;
+        color: #374151;
+        line-height: 1.6;
+        margin-bottom: 18px;
+    }
+
+    .tce-conflict-box {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 14px;
+        font-size: 13px;
+        color: #991b1b;
+    }
+
+    .tce-suggestion-box {
+        background: #f0fdf4;
+        border: 1px solid #86efac;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 18px;
+        font-size: 13px;
+        color: #166534;
+    }
+
+    .tce-btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+    }
+
+    .tce-btn {
+        border: none;
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.15s;
+    }
+    .tce-btn:hover { opacity: 0.88; }
+    .tce-btn-accept  { background: #6366f1; color: #fff; }
+    .tce-btn-anyway  { background: #e5e7eb; color: #374151; }
+    .tce-btn-another { background: #e5e7eb; color: #374151; }
+    .tce-btn-cancel  { background: #fff; color: #9ca3af; border: 1px solid #e5e7eb; }
+</style>
+
+<div class="tce-overlay" id="tce-overlay">
+    <div class="tce-box">
+        <div class="tce-title">⚠ Date Conflict Detected</div>
+
+        <div class="tce-body">
+            The date you selected conflicts with an existing Google Calendar event:
+        </div>
+
+        <div class="tce-conflict-box" id="tce-conflict-info">
+            <!-- filled by JS -->
+        </div>
+
+        <div class="tce-suggestion-box" id="tce-suggestion-box" style="display:none;">
+            <!-- filled by JS -->
+        </div>
+
+        <div class="tce-btn-row">
+            <button class="tce-btn tce-btn-cancel"  onclick="tceClose()">Cancel</button>
+            <button class="tce-btn tce-btn-another" onclick="tceChooseAnother()">Choose Another Date</button>
+            <button class="tce-btn tce-btn-anyway"  onclick="tceSaveAnyway()">Save Anyway</button>
+            <button class="tce-btn tce-btn-accept"  id="tce-accept-btn" onclick="tceAccept()" style="display:none;">
+                Accept Suggestion
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // The original due date when the page loaded — used to detect whether the user changed it
+    var _originalDate = '@Model.DueDate.ToString("yyyy-MM-dd")';
+    var _skipCheck    = false;   // set to true once the user makes a decision in the modal
+    var _suggestedDate = null;   // the server's suggested free date
+
+    // ── Form submit interception ──────────────────────────────────────────────
+    document.querySelector('form').addEventListener('submit', async function (e) {
+        if (_skipCheck) return; // decision already made — let the form submit normally
+
+        var selectedDate = document.getElementById('DueDate').value;
+        if (!selectedDate || selectedDate === _originalDate) return; // date unchanged — no check needed
+
+        e.preventDefault();
+
+        // Disable button so the user knows a check is in progress
+        var saveBtn = document.querySelector('.save-task-btn');
+        saveBtn.disabled    = true;
+        saveBtn.textContent = 'Checking calendar…';
+
+        try {
+            var resp = await fetch('/Calendar/CheckDateConflict?date=' + encodeURIComponent(selectedDate));
+            var data = await resp.json();
+
+            if (!data.hasConflict) {
+                // No conflict — submit normally
+                _skipCheck = true;
+                e.target.submit();
+                return;
+            }
+
+            // Conflict found — show modal
+            saveBtn.disabled    = false;
+            saveBtn.textContent = 'Save Changes';
+            tceShowModal(data, selectedDate);
+
+        } catch (err) {
+            // Can't reach server — let the form through so the save is not blocked
+            _skipCheck = true;
+            e.target.submit();
+        }
+    });
+
+    // ── Modal helpers ─────────────────────────────────────────────────────────
+    function tceShowModal(data, selectedDate) {
+        _suggestedDate = data.suggestedDate || null;
+
+        // Conflict info box
+        var selectedLabel = new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-GB', {
+            weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+        });
+        document.getElementById('tce-conflict-info').innerHTML =
+            '<strong>' + escHtml(data.conflictingEvent) + '</strong> is scheduled on <strong>' + escHtml(selectedLabel) + '</strong>.';
+
+        // Suggestion box
+        var sugBox    = document.getElementById('tce-suggestion-box');
+        var acceptBtn = document.getElementById('tce-accept-btn');
+        if (_suggestedDate && data.suggestedLabel) {
+            sugBox.innerHTML = '💡 Suggested free date: <strong>' + escHtml(data.suggestedLabel) + '</strong>';
+            sugBox.style.display  = 'block';
+            acceptBtn.style.display = 'inline-block';
+        } else {
+            sugBox.style.display    = 'none';
+            acceptBtn.style.display = 'none';
+        }
+
+        document.getElementById('tce-overlay').classList.add('open');
+    }
+
+    function tceClose() {
+        document.getElementById('tce-overlay').classList.remove('open');
+    }
+
+    // Accept Suggestion: update the date picker to the suggested date and submit
+    function tceAccept() {
+        if (_suggestedDate) {
+            document.getElementById('DueDate').value = _suggestedDate;
+        }
+        _skipCheck = true;
+        tceClose();
+        document.querySelector('form').submit();
+    }
+
+    // Choose Another Date: just close the modal so the user can pick a different date
+    function tceChooseAnother() {
+        tceClose();
+        // _skipCheck stays false, so the next submit will be checked again
+    }
+
+    // Save Anyway: submit with the currently selected date, conflict or not
+    function tceSaveAnyway() {
+        _skipCheck = true;
+        tceClose();
+        document.querySelector('form').submit();
+    }
+
+    function escHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+</script>

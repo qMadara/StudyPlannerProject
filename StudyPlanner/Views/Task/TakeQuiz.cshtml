@@ -2,8 +2,18 @@
 
 @{
     ViewData["Title"] = "Quick Quiz";
-    var task       = ViewBag.Task       as StudyPlanner.Models.TaskItem;
-    var moduleName = ViewBag.ModuleName as string ?? "";
+    var task          = ViewBag.Task          as StudyPlanner.Models.TaskItem;
+    var moduleName    = ViewBag.ModuleName    as string ?? "";
+    var materialName  = ViewBag.MaterialName  as string;
+    var materialFound = ViewBag.MaterialFound is bool mf && mf;
+    var quizError     = ViewBag.QuizError     as string;
+    var hasError      = !string.IsNullOrEmpty(quizError) && (Model == null || Model.Count == 0);
+    var dbgContentLen = ViewBag.DebugContentLength?.ToString() ?? "";
+    var dbgPreview    = ViewBag.DebugContentPreview as string ?? "";
+    var dbgStage      = ViewBag.DebugFailureStage   as string ?? "";
+    var dbgGenerated  = ViewBag.DebugQuestionsGenerated?.ToString() ?? "";
+    var dbgAccepted   = ViewBag.DebugQuestionsAccepted?.ToString() ?? "";
+    var showDebug     = hasError && !string.IsNullOrEmpty(dbgStage);
 }
 
 <style>
@@ -136,76 +146,140 @@
 
             @if (task != null)
             {
-                <div style="background:var(--sp-surface); border:1px solid var(--sp-border); border-radius:12px; padding:16px 20px; margin-bottom:20px;">
+                <div style="background:var(--sp-surface); border:1px solid var(--sp-border); border-radius:12px; padding:16px 20px; margin-bottom:12px;">
                     <div style="font-size:12px; color:var(--sp-text-secondary); font-weight:600; margin-bottom:2px;">Task</div>
                     <div style="font-size:16px; font-weight:800; color:var(--sp-text);">@task.Title</div>
                 </div>
-            }
-
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                <span style="font-size:13px; font-weight:600; color:var(--sp-text-secondary);">@Model.Count questions</span>
-                <span style="font-size:13px; font-weight:600; color:var(--sp-text-secondary);" id="answeredCount">0 answered</span>
-            </div>
-            <div class="quiz-progress-bar">
-                <div class="quiz-progress-fill" id="progressFill" style="width:0%;"></div>
-            </div>
-
-            <form asp-controller="Task"
-                  asp-action="SubmitQuiz"
-                  asp-route-id="@(task?.TaskItemId ?? 0)"
-                  method="post"
-                  id="quizForm">
-                @Html.AntiForgeryToken()
-
-                @for (int i = 0; i < Model.Count; i++)
+                @if (materialFound && materialName != null)
                 {
-                    var q = Model[i];
-                    <div class="quiz-card">
-                        <div class="quiz-q-num">Question @(i + 1) of @Model.Count</div>
-                        <div class="quiz-q-text">@q.QuestionText</div>
-                        <div class="quiz-options">
-                            <label class="quiz-option">
-                                <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="A" onchange="updateProgress()" />
-                                <span class="quiz-option-letter">A</span>
-                                @q.OptionA
-                            </label>
-                            <label class="quiz-option">
-                                <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="B" onchange="updateProgress()" />
-                                <span class="quiz-option-letter">B</span>
-                                @q.OptionB
-                            </label>
-                            <label class="quiz-option">
-                                <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="C" onchange="updateProgress()" />
-                                <span class="quiz-option-letter">C</span>
-                                @q.OptionC
-                            </label>
-                            <label class="quiz-option">
-                                <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="D" onchange="updateProgress()" />
-                                <span class="quiz-option-letter">D</span>
-                                @q.OptionD
-                            </label>
-                        </div>
+                    <div style="display:flex;align-items:center;gap:8px;background:rgba(108,92,231,0.08);border:1px solid rgba(108,92,231,0.2);border-radius:10px;padding:10px 16px;margin-bottom:20px;">
+                        <span style="font-size:16px;">📄</span>
+                        <span style="font-size:13px;color:var(--sp-text-secondary);font-weight:500;">Quiz based on:</span>
+                        <span style="font-size:13px;font-weight:700;color:var(--sp-primary);">@materialName</span>
                     </div>
                 }
+                else
+                {
+                    <div style="display:flex;align-items:center;gap:8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:10px;padding:10px 16px;margin-bottom:20px;">
+                        <span style="font-size:16px;">⚠️</span>
+                        <span style="font-size:13px;color:#92400e;font-weight:500;">No linked study material found — quiz generated from task description only.</span>
+                    </div>
+                }
+            }
 
-                <div style="display:flex; align-items:center; gap:14px; padding-top:4px; flex-wrap:wrap;">
-                    <button type="submit" class="quiz-submit-btn">✓ Submit Quiz</button>
+            @if (hasError)
+            {
+                <div style="background:#fef2f2; border:1px solid #fca5a5; border-radius:12px; padding:24px 26px; text-align:center;">
+                    <div style="font-size:32px; margin-bottom:12px;">⚠️</div>
+                    <div style="font-size:16px; font-weight:700; color:#dc2626; margin-bottom:8px;">Quiz Unavailable</div>
+                    <div style="font-size:14px; color:#7f1d1d; line-height:1.6; margin-bottom:20px;">@quizError</div>
                     @if (task != null)
                     {
-                        <a asp-controller="Task" asp-action="Details" asp-route-id="@task.TaskItemId"
-                           style="font-size:14px; font-weight:600; color:var(--sp-text-secondary); text-decoration:none;">
-                            Cancel
-                        </a>
+                        <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+                            <form asp-controller="Task" asp-action="RegenerateQuiz" asp-route-id="@task.TaskItemId" method="post" style="display:inline;">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" id="newQuestionsBtn"
+                                        onclick="this.textContent='Generating…'; this.style.opacity='0.7'; this.style.cursor='not-allowed';"
+                                        style="padding:10px 24px; background:var(--sp-primary); color:#fff; border:none; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer;">
+                                    New Questions
+                                </button>
+                            </form>
+                            <a asp-controller="Task" asp-action="Details" asp-route-id="@task.TaskItemId"
+                               style="display:inline-block; padding:10px 24px; background:transparent; color:var(--sp-text-secondary); border:1px solid var(--sp-border); border-radius:10px; font-size:14px; font-weight:600; text-decoration:none;">
+                                Back to Task
+                            </a>
+                        </div>
                     }
                 </div>
-            </form>
+
+                @if (showDebug)
+                {
+                    <details style="margin-top:14px; background:var(--sp-surface); border:1px solid var(--sp-border); border-radius:10px; padding:14px 18px; text-align:left;">
+                        <summary style="font-size:12px; font-weight:700; color:var(--sp-text-secondary); cursor:pointer; user-select:none; list-style:none;">&#9881; Debug Info</summary>
+                        <div style="font-size:12px; color:var(--sp-text-secondary); margin-top:10px; line-height:2;">
+                            <div><strong>Failure stage:</strong> @dbgStage</div>
+                            <div><strong>Extracted content length:</strong> @dbgContentLen chars</div>
+                            @if (!string.IsNullOrEmpty(dbgGenerated))
+                            {
+                                <div><strong>AI questions generated:</strong> @dbgGenerated &nbsp;&nbsp; <strong>Accepted by validation:</strong> @dbgAccepted</div>
+                            }
+                            @if (!string.IsNullOrEmpty(dbgPreview))
+                            {
+                                <div style="margin-top:8px;"><strong>Extracted content (first 500 chars):</strong></div>
+                                <pre style="white-space:pre-wrap; word-break:break-word; font-size:11px; background:var(--sp-bg); border:1px solid var(--sp-border); border-radius:6px; padding:10px; max-height:200px; overflow-y:auto; margin-top:4px;">@dbgPreview</pre>
+                            }
+                        </div>
+                    </details>
+                }
+            }
+            else
+            {
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                    <span style="font-size:13px; font-weight:600; color:var(--sp-text-secondary);">@(Model?.Count ?? 0) questions</span>
+                    <span style="font-size:13px; font-weight:600; color:var(--sp-text-secondary);" id="answeredCount">0 answered</span>
+                </div>
+                <div class="quiz-progress-bar">
+                    <div class="quiz-progress-fill" id="progressFill" style="width:0%;"></div>
+                </div>
+
+                <form asp-controller="Task"
+                      asp-action="SubmitQuiz"
+                      asp-route-id="@(task?.TaskItemId ?? 0)"
+                      method="post"
+                      id="quizForm">
+                    @Html.AntiForgeryToken()
+
+                    @if (Model != null)
+                    @for (int i = 0; i < Model.Count; i++)
+                    {
+                        var q = Model[i];
+                        <div class="quiz-card">
+                            <div class="quiz-q-num">Question @(i + 1) of @Model.Count</div>
+                            <div class="quiz-q-text">@q.QuestionText</div>
+                            <div class="quiz-options">
+                                <label class="quiz-option">
+                                    <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="A" onchange="updateProgress()" />
+                                    <span class="quiz-option-letter">A</span>
+                                    @q.OptionA
+                                </label>
+                                <label class="quiz-option">
+                                    <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="B" onchange="updateProgress()" />
+                                    <span class="quiz-option-letter">B</span>
+                                    @q.OptionB
+                                </label>
+                                <label class="quiz-option">
+                                    <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="C" onchange="updateProgress()" />
+                                    <span class="quiz-option-letter">C</span>
+                                    @q.OptionC
+                                </label>
+                                <label class="quiz-option">
+                                    <input type="radio" name="answers[@q.TaskQuizQuestionId]" value="D" onchange="updateProgress()" />
+                                    <span class="quiz-option-letter">D</span>
+                                    @q.OptionD
+                                </label>
+                            </div>
+                        </div>
+                    }
+
+                    <div style="display:flex; align-items:center; gap:14px; padding-top:4px; flex-wrap:wrap;">
+                        <button type="submit" class="quiz-submit-btn">✓ Submit Quiz</button>
+                        @if (task != null)
+                        {
+                            <a asp-controller="Task" asp-action="Details" asp-route-id="@task.TaskItemId"
+                               style="font-size:14px; font-weight:600; color:var(--sp-text-secondary); text-decoration:none;">
+                                Cancel
+                            </a>
+                        }
+                    </div>
+                </form>
+            }
         </div>
     </main>
 </div>
 
 <script>
 (function () {
-    var total = @Model.Count;
+    var total = @(Model?.Count ?? 0);
 
     window.updateProgress = function () {
         var names   = new Set();

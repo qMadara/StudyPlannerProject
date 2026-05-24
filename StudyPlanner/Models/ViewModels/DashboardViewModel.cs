@@ -26,6 +26,8 @@ namespace StudyPlanner.Models.ViewModels
 
         public double ProgressPercentage { get; set; }
 
+        public int CompletedTaskCount { get; set; }
+
         public List<string> WeeklyScheduleItems { get; set; } = new List<string>();
 
         public string FocusNow { get; set; } = "No focus task yet.";
@@ -35,6 +37,8 @@ namespace StudyPlanner.Models.ViewModels
         public List<DashboardTaskItemViewModel> PriorityTasks { get; set; } = new List<DashboardTaskItemViewModel>();
 
         public List<NotificationItem> Notifications { get; set; } = new List<NotificationItem>();
+
+        public int UnreadCount { get; set; }
     }
 
     public class DashboardTaskItemViewModel

@@ -54,7 +54,10 @@
             </form>
 
             <div class="form-link">
-                <p><a href="#" onclick="alert('To reset your password, please contact your course administrator or re-register with your email.'); return false;">Forgot password?</a></p>
+                <p><a href="#" onclick="document.getElementById('forgotPasswordMsg').style.display='block'; return false;">Forgot password?</a></p>
+                <div id="forgotPasswordMsg" style="display:none; margin-top:8px; padding:10px 14px; background:#ede9fe; border:1px solid #c4b5fd; border-radius:8px; font-size:13px; color:#4c1d95; line-height:1.5;">
+                    To reset your password, please contact your course administrator, or re-register using the same email address.
+                </div>
             </div>
             
             <div class="form-link">

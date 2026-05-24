@@ -20,6 +20,14 @@
             <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
             <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
         </nav>
+
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
     </aside>
 
     <main class="wire-main">

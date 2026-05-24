@@ -14,9 +14,147 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/modern.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/StudyPlanner.styles.css" asp-append-version="true" />
+    @{
+        /* Sidebar profile photo — set by AppController.OnActionExecuted for every page */
+        var _spPhoto = ViewBag.SidebarProfilePicturePath as string;
+    }
+    @if (!string.IsNullOrEmpty(_spPhoto))
+    {
+        /* CSS is server-rendered before @RenderBody(), so the avatar is never shown
+           without the photo — no flash on first paint. */
+        <style>
+        .wire-profile-avatar:not(img) {
+            background-image: url('@_spPhoto') !important;
+            background-size: cover !important;
+            background-position: center !important;
+        }
+        </style>
+    }
+
+    @* ─── Guided Tour styles (used by the JS engine at the bottom of this layout) ─── *@
+    <style>
+        #sp-tour-overlay {
+            position: fixed; inset: 0;
+            background: transparent;
+            z-index: 10000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+        #sp-tour-overlay.on { opacity: 1; pointer-events: auto; }
+
+        #sp-tour-spotlight {
+            position: fixed;
+            top: 50%; left: 50%; width: 0; height: 0;
+            border-radius: 12px;
+            box-shadow:
+                0 0 0 9999px rgba(15, 12, 35, 0.55),
+                0 0 0 3px rgba(108, 92, 231, 0.95),
+                0 0 28px rgba(108, 92, 231, 0.45);
+            z-index: 10001;
+            pointer-events: none;
+            opacity: 0;
+            transition: top 0.3s ease, left 0.3s ease,
+                        width 0.3s ease, height 0.3s ease,
+                        opacity 0.22s ease;
+        }
+        #sp-tour-spotlight.on { opacity: 1; }
+        /* When no target is highlighted, dim with a centered zero-sized spotlight */
+        #sp-tour-spotlight:not(.on) {
+            box-shadow: 0 0 0 9999px rgba(15, 12, 35, 0.55);
+            opacity: 1;
+        }
+
+        #sp-tour-popup {
+            position: fixed;
+            top: 50%; left: 50%;
+            z-index: 10002;
+            width: 320px;
+            max-width: calc(100vw - 32px);
+            background: #fff;
+            color: #1f2937;
+            border-radius: 14px;
+            box-shadow: 0 14px 44px rgba(0,0,0,0.28);
+            padding: 18px 20px 14px;
+            opacity: 0;
+            transform: translateY(8px);
+            transition: opacity 0.22s ease, transform 0.22s ease,
+                        top 0.25s ease, left 0.25s ease;
+            pointer-events: none;
+        }
+        #sp-tour-popup.on { opacity: 1; transform: translateY(0); pointer-events: auto; }
+        #sp-tour-popup.sp-tour-pos-center {
+            top: 50% !important; left: 50% !important;
+            transform: translate(-50%, -50%) !important;
+        }
+
+        .sp-tour-progress {
+            font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #6C5CE7;
+            margin-bottom: 6px;
+        }
+        .sp-tour-title {
+            margin: 0 0 6px;
+            font-size: 16px; font-weight: 700;
+            color: #1f2937;
+        }
+        .sp-tour-body {
+            margin: 0 0 14px;
+            font-size: 13.5px; line-height: 1.5;
+            color: #4b5563;
+        }
+        .sp-tour-actions {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 10px;
+        }
+        .sp-tour-actions button {
+            border: none;
+            border-radius: 8px;
+            padding: 7px 14px;
+            font-size: 12.5px; font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s, transform 0.1s, background 0.15s, color 0.15s;
+            font-family: inherit;
+        }
+        .sp-tour-skip {
+            background: transparent;
+            color: #6b7280;
+            padding-left: 0;
+        }
+        .sp-tour-skip:hover { color: #1f2937; }
+        .sp-tour-nav-buttons { display: flex; gap: 8px; }
+        .sp-tour-back { background: #f3f4f6; color: #374151; }
+        .sp-tour-back:hover { background: #e5e7eb; }
+        .sp-tour-next { background: #6C5CE7; color: #fff; }
+        .sp-tour-next:hover { opacity: 0.92; transform: translateY(-1px); }
+
+        /* Dark mode */
+        [data-theme="dark"] #sp-tour-spotlight,
+        [data-theme="dark"] #sp-tour-spotlight:not(.on) {
+            box-shadow:
+                0 0 0 9999px rgba(0,0,0,0.65),
+                0 0 0 3px #a78bfa,
+                0 0 28px rgba(167,139,250,0.5);
+        }
+        [data-theme="dark"] #sp-tour-spotlight:not(.on) {
+            box-shadow: 0 0 0 9999px rgba(0,0,0,0.65);
+        }
+        [data-theme="dark"] #sp-tour-popup {
+            background: #1a1730;
+            color: #ede9ff;
+            box-shadow: 0 14px 44px rgba(0,0,0,0.6);
+        }
+        [data-theme="dark"] .sp-tour-title { color: #ede9ff; }
+        [data-theme="dark"] .sp-tour-body  { color: #b8b0d8; }
+        [data-theme="dark"] .sp-tour-skip  { color: #8b82b0; }
+        [data-theme="dark"] .sp-tour-skip:hover  { color: #ede9ff; }
+        [data-theme="dark"] .sp-tour-back        { background: #2a2548; color: #ccc5f0; }
+        [data-theme="dark"] .sp-tour-back:hover  { background: #332e58; }
+    </style>
 </head>
 <body>
-    <script>(function(){var t=localStorage.getItem('sp-theme')||'light';document.documentElement.setAttribute('data-theme',t);})();</script>
+    <script>(function(){var t=localStorage.getItem('sp-theme')||'light';document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('sp-compact')==='1')document.documentElement.setAttribute('data-compact','true');})();</script>
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
@@ -109,6 +247,8 @@
             }
         }
 
+        var _studybotConversationId = null;
+
         async function sendChat() {
             var input = document.getElementById('studybot-input');
             var message = input.value.trim();
@@ -132,10 +272,13 @@
             const ctrl = new AbortController();
             const fetchTimeout = setTimeout(() => ctrl.abort(), 15000);
             try {
+                var payload = { message: message };
+                if (_studybotConversationId) payload.conversationId = _studybotConversationId;
+
                 var response = await fetch('/api/chat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: message }),
+                    body: JSON.stringify(payload),
                     signal: ctrl.signal
                 });
                 clearTimeout(fetchTimeout);
@@ -145,6 +288,7 @@
                     appendMessage("Sorry, something went wrong. Please try again.", 'bot');
                 } else {
                     var data = await response.json();
+                    if (data.conversationId) _studybotConversationId = data.conversationId;
                     appendMessage(data.reply || "I didn't get a response. Please try again.", 'bot');
                 }
             } catch (err) {
@@ -177,6 +321,306 @@
             btn.onclick = function () { history.back(); };
             btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg> Back';
             topbar.insertBefore(btn, topbar.firstChild);
+        }());
+
+        // ── Mobile sidebar ──────────────────────────────────────────────────
+        (function () {
+            if (!document.querySelector('.wire-dashboard')) return;
+            var overlay = document.createElement('div');
+            overlay.className = 'wire-sidebar-overlay';
+            overlay.onclick = function () { document.body.classList.remove('wire-sidebar-open'); };
+            document.body.appendChild(overlay);
+
+            var topbar = document.querySelector('.wire-topbar');
+            if (topbar) {
+                var ham = document.createElement('button');
+                ham.type = 'button';
+                ham.className = 'wire-hamburger';
+                ham.setAttribute('aria-label', 'Open navigation');
+                ham.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>';
+                ham.onclick = function () { document.body.classList.toggle('wire-sidebar-open'); };
+                topbar.insertBefore(ham, topbar.firstChild);
+            }
+
+            document.querySelectorAll('.wire-nav-item').forEach(function (a) {
+                a.addEventListener('click', function () { document.body.classList.remove('wire-sidebar-open'); });
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') document.body.classList.remove('wire-sidebar-open');
+            });
+        }());
+
+        // ── Sidebar profile: click avatar or name → Profile Settings ─────────
+        (function () {
+            var box = document.querySelector('.wire-profile-box');
+            if (!box) return;
+            var avatar = box.querySelector('.wire-profile-avatar');
+            var name   = box.querySelector('.wire-profile-name');
+            [avatar, name].forEach(function (el) {
+                if (!el) return;
+                el.style.cursor = 'pointer';
+                el.title = 'Open Profile Settings';
+                el.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    window.location.href = '/Settings?section=profile';
+                });
+            });
+        }());
+
+        // ── First-login Guided Tour ──────────────────────────────────────────
+        (function () {
+            var STEPS = [
+                {
+                    title: 'Welcome to your Dashboard 👋',
+                    body: 'This is your overview — modules, tasks, reminders, progress, and AI recommendations all in one place.',
+                    path: '/',
+                    target: function () { return null; },
+                    position: 'center'
+                },
+                {
+                    title: 'Step 1 — Create your Modules',
+                    body: 'Modules are the subjects you\'re studying. Everything else (materials, tasks, schedule) is organised under modules, so start here.',
+                    target: function () { return findNavByText('Modules'); },
+                    position: 'right'
+                },
+                {
+                    title: 'Step 2 — Add a Module',
+                    body: 'Enter a module name and module code, then click Save Module. You can come back any time to add more.',
+                    path: '/Module/Create',
+                    target: function () { return document.querySelector('[data-tour="module-form"]'); },
+                    position: 'right'
+                },
+                {
+                    title: 'Step 3 — Upload Learning Materials',
+                    body: 'For each module you can upload lecture slides, PDFs, Word docs, assignment briefs, and exercise sheets.',
+                    target: function () { return findNavByText('Materials'); },
+                    position: 'right'
+                },
+                {
+                    title: 'Step 4 — Analyse & Generate Tasks',
+                    body: 'Once you have materials uploaded, click "Analyse & Generate Tasks" on a module\'s Materials page and the AI will build study tasks for you.',
+                    path: '/ModuleMaterial/SelectModule',
+                    target: function () { return document.querySelector('[data-tour="generate-tasks"]'); },
+                    position: 'bottom'
+                },
+                {
+                    title: 'Step 5 — Manage your Tasks',
+                    body: 'View, edit, complete, and reschedule tasks. The Tasks page is where you\'ll spend most of your day-to-day study time.',
+                    target: function () { return findNavByText('Tasks'); },
+                    position: 'right'
+                },
+                {
+                    title: 'Step 6 — Schedule & Reminders',
+                    body: 'See your weekly study sessions in Schedule, and configure deadline reminders in Reminders so nothing slips.',
+                    target: function () { return findNavByText('Schedule'); },
+                    position: 'right'
+                },
+                {
+                    title: 'Step 7 — Track your Progress',
+                    body: 'Watch your completion rate climb. Progress shows completed vs pending tasks across all modules.',
+                    target: function () { return findNavByText('Progress'); },
+                    position: 'right'
+                },
+                {
+                    title: 'Step 8 — Calendar Sync',
+                    body: 'Connect Google Calendar so StudyPlanner can detect conflicts between your study sessions and other events.',
+                    target: function () { return findNavByText('Calendar Sync'); },
+                    position: 'right'
+                },
+                {
+                    title: 'You\'re all set! 🎉',
+                    body: 'That\'s the whole tour. Add a module to begin — and remember, you can always reach StudyBot using the chat button on the bottom right.',
+                    target: function () { return null; },
+                    position: 'center'
+                }
+            ];
+
+            function findNavByText(text) {
+                var items = document.querySelectorAll('.wire-nav .wire-nav-item');
+                for (var i = 0; i < items.length; i++) {
+                    if (items[i].textContent.trim() === text) return items[i];
+                }
+                return null;
+            }
+
+            function getStep() {
+                var n = parseInt(sessionStorage.getItem('sp-tour-step') || '0', 10);
+                return isNaN(n) ? 0 : Math.max(0, Math.min(n, STEPS.length - 1));
+            }
+            function setStep(n) { sessionStorage.setItem('sp-tour-step', String(n)); }
+            function isActive()  { return sessionStorage.getItem('sp-tour-active') === '1'; }
+            function endTour() {
+                sessionStorage.removeItem('sp-tour-active');
+                sessionStorage.removeItem('sp-tour-step');
+                if (overlay)  overlay.remove();
+                if (spotlight) spotlight.remove();
+                if (popup)    popup.remove();
+                overlay = spotlight = popup = null;
+            }
+
+            function atPath(target) {
+                var p = (window.location.pathname || '/').replace(/\/+$/, '').toLowerCase();
+                var t = (target || '/').replace(/\/+$/, '').toLowerCase();
+                if (t === '' || t === '/') {
+                    return p === '' || p === '/home' || p === '/home/index';
+                }
+                return p === t || p.indexOf(t + '/') === 0;
+            }
+
+            var overlay, spotlight, popup;
+
+            function buildDom() {
+                overlay = document.createElement('div');
+                overlay.id = 'sp-tour-overlay';
+
+                spotlight = document.createElement('div');
+                spotlight.id = 'sp-tour-spotlight';
+
+                popup = document.createElement('div');
+                popup.id = 'sp-tour-popup';
+                popup.setAttribute('role', 'dialog');
+                popup.innerHTML =
+                    '<div class="sp-tour-progress"></div>' +
+                    '<h3 class="sp-tour-title"></h3>' +
+                    '<p class="sp-tour-body"></p>' +
+                    '<div class="sp-tour-actions">' +
+                        '<button type="button" class="sp-tour-skip">Skip tour</button>' +
+                        '<div class="sp-tour-nav-buttons">' +
+                            '<button type="button" class="sp-tour-back">← Back</button>' +
+                            '<button type="button" class="sp-tour-next">Next →</button>' +
+                        '</div>' +
+                    '</div>';
+
+                document.body.appendChild(overlay);
+                document.body.appendChild(spotlight);
+                document.body.appendChild(popup);
+
+                popup.querySelector('.sp-tour-skip').addEventListener('click', endTour);
+                popup.querySelector('.sp-tour-back').addEventListener('click', goBack);
+                popup.querySelector('.sp-tour-next').addEventListener('click', goNext);
+
+                requestAnimationFrame(function () {
+                    overlay.classList.add('on');
+                    popup.classList.add('on');
+                });
+            }
+
+            function render() {
+                var idx = getStep();
+                var step = STEPS[idx];
+                if (!step) { endTour(); return; }
+
+                if (step.path && !atPath(step.path)) {
+                    window.location.href = step.path;
+                    return;
+                }
+
+                if (!popup) buildDom();
+
+                var total = STEPS.length;
+                popup.querySelector('.sp-tour-progress').textContent = 'Step ' + (idx + 1) + ' of ' + total;
+                popup.querySelector('.sp-tour-title').textContent = step.title;
+                popup.querySelector('.sp-tour-body').textContent = step.body;
+
+                var backBtn = popup.querySelector('.sp-tour-back');
+                var nextBtn = popup.querySelector('.sp-tour-next');
+                backBtn.style.visibility = idx === 0 ? 'hidden' : 'visible';
+                nextBtn.textContent = idx === total - 1 ? 'Finish' : 'Next →';
+
+                var target = step.target ? step.target() : null;
+                positionAround(target, step.position || 'bottom');
+            }
+
+            function positionAround(target, position) {
+                if (target) {
+                    var rect = target.getBoundingClientRect();
+                    var pad = 8;
+                    spotlight.style.top    = Math.max(0, rect.top - pad) + 'px';
+                    spotlight.style.left   = Math.max(0, rect.left - pad) + 'px';
+                    spotlight.style.width  = (rect.width  + pad * 2) + 'px';
+                    spotlight.style.height = (rect.height + pad * 2) + 'px';
+                    spotlight.classList.add('on');
+
+                    // Scroll target into view if needed
+                    if (rect.top < 0 || rect.bottom > window.innerHeight) {
+                        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    }
+
+                    popup.classList.remove('sp-tour-pos-center');
+                    // Measure popup once it has content
+                    var pw = popup.offsetWidth, ph = popup.offsetHeight;
+                    var margin = 16, top, left;
+                    switch (position) {
+                        case 'right':
+                            top  = rect.top + rect.height / 2 - ph / 2;
+                            left = rect.right + margin;
+                            if (left + pw > window.innerWidth - 16) {
+                                left = rect.left - pw - margin;
+                            }
+                            break;
+                        case 'left':
+                            top  = rect.top + rect.height / 2 - ph / 2;
+                            left = rect.left - pw - margin;
+                            break;
+                        case 'top':
+                            top  = rect.top - ph - margin;
+                            left = rect.left + rect.width / 2 - pw / 2;
+                            break;
+                        case 'bottom':
+                        default:
+                            top  = rect.bottom + margin;
+                            left = rect.left + rect.width / 2 - pw / 2;
+                            break;
+                    }
+                    top  = Math.max(16, Math.min(top,  window.innerHeight - ph - 16));
+                    left = Math.max(16, Math.min(left, window.innerWidth  - pw - 16));
+                    popup.style.top  = top  + 'px';
+                    popup.style.left = left + 'px';
+                } else {
+                    spotlight.classList.remove('on');
+                    popup.classList.add('sp-tour-pos-center');
+                    popup.style.top  = '';
+                    popup.style.left = '';
+                }
+            }
+
+            function goNext() {
+                var idx = getStep();
+                if (idx >= STEPS.length - 1) {
+                    endTour();
+                    // After Finish, land the user on the Dashboard regardless of where the tour ended
+                    if (!atPath('/')) window.location.href = '/';
+                    return;
+                }
+                setStep(idx + 1);
+                render();
+            }
+            function goBack() {
+                var idx = getStep();
+                if (idx <= 0) return;
+                setStep(idx - 1);
+                render();
+            }
+
+            var resizeRaf;
+            function onResizeOrScroll() {
+                if (!popup) return;
+                cancelAnimationFrame(resizeRaf);
+                resizeRaf = requestAnimationFrame(render);
+            }
+            window.addEventListener('resize', onResizeOrScroll);
+            window.addEventListener('scroll',  onResizeOrScroll, true);
+
+            // Auto-resume after each page load (sessionStorage survives navigation)
+            function boot() {
+                if (!isActive()) return;
+                render();
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', boot);
+            } else {
+                boot();
+            }
         }());
 
         function appendMessage(text, type) {

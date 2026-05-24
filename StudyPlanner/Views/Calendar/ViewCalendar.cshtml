@@ -1,0 +1,892 @@
+@using StudyPlanner.Models
+@{
+    ViewData["Title"] = "View Calendar";
+    var conflicts               = (List<CalendarConflict>)(ViewBag.Conflicts ?? new List<CalendarConflict>());
+    var rescheduleMessage       = (string?)ViewBag.RescheduleMessage;
+    var conflictRefreshMessage  = (string?)ViewBag.ConflictRefreshMessage;
+    var conflictRefreshError    = (string?)ViewBag.ConflictRefreshError;
+}
+
+<style>
+    header, footer { display: none; }
+    body { margin-bottom: 0; }
+
+    .viewcal-page {
+        min-height: 100vh;
+        background: var(--sp-bg, #f8f9fb);
+        display: flex;
+        flex-direction: column;
+    }
+
+    .viewcal-navbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 28px;
+        height: 56px;
+        background: #fff;
+        border-bottom: 1px solid #e5e7eb;
+        flex-shrink: 0;
+    }
+
+    .viewcal-brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 700;
+        font-size: 17px;
+        color: #111827;
+        letter-spacing: -0.3px;
+        text-decoration: none;
+    }
+
+    .viewcal-brand img {
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0;
+    }
+
+    .viewcal-nav {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+    }
+
+    .viewcal-nav a {
+        font-size: 13px;
+        color: #6b7280;
+        text-decoration: none;
+        padding: 5px 10px;
+        border-radius: 6px;
+        transition: background 0.15s, color 0.15s;
+    }
+
+    .viewcal-nav a:hover {
+        background: #f3f4f6;
+        color: #111827;
+    }
+
+    .viewcal-content {
+        flex: 1;
+        padding: 24px 28px;
+        max-width: 1200px;
+        margin: 0 auto;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .viewcal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .viewcal-header h1 {
+        font-size: 22px;
+        font-weight: 700;
+        color: #111827;
+        margin: 0;
+    }
+
+    .viewcal-legend {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .viewcal-legend-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: #6b7280;
+    }
+
+    .viewcal-legend-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        flex-shrink: 0;
+    }
+
+    .viewcal-back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: #6b7280;
+        text-decoration: none;
+        padding: 6px 12px;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        background: #fff;
+        transition: border-color 0.15s, color 0.15s;
+    }
+
+    .viewcal-back-btn:hover {
+        border-color: #9ca3af;
+        color: #374151;
+    }
+
+    #calendar-container {
+        background: #fff;
+        border-radius: 12px;
+        border: 1px solid #e5e7eb;
+        padding: 20px;
+        box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+
+    /* FullCalendar overrides */
+    .fc .fc-toolbar-title {
+        font-size: 17px;
+        font-weight: 700;
+        color: #111827;
+    }
+
+    .fc .fc-button {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        color: #374151;
+        font-size: 13px;
+        padding: 5px 12px;
+        box-shadow: none;
+        text-transform: none;
+    }
+
+    .fc .fc-button:hover,
+    .fc .fc-button:focus {
+        background: #f3f4f6;
+        border-color: #d1d5db;
+        box-shadow: none;
+    }
+
+    .fc .fc-button-primary:not(:disabled).fc-button-active,
+    .fc .fc-button-primary:not(:disabled):active {
+        background: #6366f1;
+        border-color: #6366f1;
+        color: #fff;
+        box-shadow: none;
+    }
+
+    .fc .fc-daygrid-day-number,
+    .fc .fc-col-header-cell-cushion {
+        color: #374151;
+        font-size: 13px;
+    }
+
+    .fc .fc-day-today {
+        background: #eff6ff !important;
+    }
+
+    .fc-event {
+        border-radius: 4px;
+        font-size: 12px;
+        border: none;
+        padding: 1px 4px;
+    }
+
+    /* Conflict panel */
+    .viewcal-conflict-panel {
+        background: #fff5f5;
+        border: 1px solid #fca5a5;
+        border-radius: 10px;
+        padding: 14px 18px;
+        margin-bottom: 18px;
+    }
+
+    .viewcal-conflict-panel h4 {
+        margin: 0 0 12px;
+        font-size: 14px;
+        font-weight: 700;
+        color: #b91c1c;
+    }
+
+    .viewcal-conflict-item {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 8px 0;
+        border-bottom: 1px solid #fee2e2;
+        font-size: 13px;
+        color: #374151;
+    }
+
+    .viewcal-conflict-item:last-child { border-bottom: none; }
+
+    .viewcal-conflict-info { flex: 1; min-width: 200px; }
+    .viewcal-conflict-info strong { color: #991b1b; }
+    .viewcal-conflict-suggestion {
+        font-size: 12px;
+        color: #6b7280;
+        margin-top: 2px;
+    }
+
+    .viewcal-conflict-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+    .viewcal-btn-accept {
+        background: #6366f1;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        padding: 4px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .viewcal-btn-accept:hover { background: #4f46e5; }
+
+    .viewcal-btn-ignore {
+        background: #f3f4f6;
+        color: #6b7280;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        padding: 4px 12px;
+        font-size: 12px;
+        cursor: pointer;
+    }
+    .viewcal-btn-ignore:hover { background: #e5e7eb; }
+
+    .viewcal-btn-choose {
+        background: #f5f3ff;
+        color: #6366f1;
+        border: 1px solid #c4b5fd;
+        border-radius: 6px;
+        padding: 4px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .viewcal-btn-choose:hover { background: #ede9fe; }
+
+    /* Reschedule modal */
+    .rm-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.45);
+        z-index: 10000;
+        align-items: center;
+        justify-content: center;
+    }
+    .rm-overlay.open { display: flex; }
+
+    .rm-box {
+        background: #fff;
+        border-radius: 16px;
+        padding: 28px 28px 24px;
+        max-width: 500px;
+        width: 93%;
+        position: relative;
+        box-shadow: 0 24px 64px rgba(0,0,0,0.18);
+        animation: rm-in 0.18s ease;
+    }
+    @@keyframes rm-in {
+        from { opacity:0; transform: scale(0.96) translateY(8px); }
+        to   { opacity:1; transform: scale(1)    translateY(0);    }
+    }
+
+    .rm-title {
+        font-size: 17px;
+        font-weight: 700;
+        color: #111827;
+        margin: 0 0 16px;
+    }
+
+    .rm-conflict-box {
+        background: #fff5f5;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        padding: 11px 14px;
+        margin-bottom: 14px;
+        font-size: 13px;
+    }
+    .rm-conflict-box .rm-task { font-weight: 700; color: #991b1b; }
+    .rm-conflict-box .rm-clash { color: #6b7280; margin-top: 3px; }
+
+    .rm-suggestion-box {
+        background: #f5f3ff;
+        border: 1px solid #ddd6fe;
+        border-radius: 8px;
+        padding: 9px 14px;
+        font-size: 13px;
+        color: #5b21b6;
+        margin-bottom: 16px;
+    }
+
+    .rm-field { margin-bottom: 14px; }
+    .rm-field label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 5px;
+    }
+    .rm-field input {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        font-size: 14px;
+        box-sizing: border-box;
+        color: #111827;
+    }
+    .rm-field input:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px #e0e7ff; }
+
+    .rm-two-col { display: flex; gap: 12px; }
+    .rm-two-col .rm-field { flex: 1; }
+
+    .rm-warning-box {
+        display: none;
+        background: #fff5f5;
+        border: 1px solid #fca5a5;
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 13px;
+        color: #b91c1c;
+        margin-bottom: 14px;
+    }
+
+    .rm-error-box {
+        display: none;
+        background: #fff5f5;
+        border: 1px solid #fca5a5;
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 13px;
+        color: #b91c1c;
+        margin-bottom: 14px;
+    }
+
+    .rm-footer {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid #f3f4f6;
+    }
+
+    .rm-btn-cancel {
+        background: #f3f4f6;
+        color: #374151;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 9px 20px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .rm-btn-cancel:hover { background: #e5e7eb; }
+
+    .rm-btn-confirm {
+        background: #6366f1;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 9px 22px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        min-width: 140px;
+    }
+    .rm-btn-confirm:hover:not(:disabled) { background: #4f46e5; }
+    .rm-btn-confirm:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .viewcal-tooltip {
+        position: fixed;
+        background: #1f2937;
+        color: #fff;
+        font-size: 12px;
+        padding: 8px 12px;
+        border-radius: 6px;
+        pointer-events: none;
+        z-index: 9999;
+        max-width: 240px;
+        line-height: 1.5;
+        display: none;
+    }
+</style>
+
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item active">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
+        </nav>
+
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>View Calendar</h2>
+        </div>
+        <div class="viewcal-content">
+
+        @if (rescheduleMessage != null)
+        {
+            var isError = rescheduleMessage.Contains("could not be updated") || rescheduleMessage.Contains("failed");
+            <div style="background:@(isError ? "#fef9c3" : "#dcfce7");
+                        border:1px solid @(isError ? "#fde047" : "#86efac");
+                        border-radius:8px;padding:12px 18px;margin:16px 24px 0;
+                        color:@(isError ? "#854d0e" : "#166534");
+                        font-size:14px;display:flex;align-items:center;gap:10px;">
+                <span style="font-size:18px;">@(isError ? "⚠" : "✓")</span>
+                <span>@rescheduleMessage</span>
+            </div>
+        }
+
+        @if (conflictRefreshMessage != null)
+        {
+            <div style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;
+                        padding:12px 18px;margin:16px 24px 0;color:#166534;
+                        font-size:14px;display:flex;align-items:center;gap:10px;">
+                <span style="font-size:18px;">✓</span>
+                <span>@conflictRefreshMessage</span>
+            </div>
+        }
+
+        @if (conflictRefreshError != null)
+        {
+            <div style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;
+                        padding:12px 18px;margin:16px 24px 0;color:#854d0e;
+                        font-size:14px;display:flex;align-items:center;gap:10px;">
+                <span style="font-size:18px;">⚠</span>
+                <span>@conflictRefreshError</span>
+            </div>
+        }
+
+        <!-- Google sync warning from the Choose Date modal (set via sessionStorage) -->
+        <div id="gcal-warning-banner" style="
+            display:none;background:#fef9c3;border:1px solid #fde047;border-radius:8px;
+            padding:12px 18px;margin:16px 24px 0;color:#854d0e;
+            font-size:14px;align-items:center;gap:10px;">
+            <span style="font-size:18px;">⚠</span>
+            <span id="gcal-warning-text"></span>
+        </div>
+
+        <div class="viewcal-header">
+            <a asp-controller="Calendar" asp-action="Index" class="viewcal-back-btn">← Calendar Sync</a>
+
+            <div class="viewcal-legend">
+                <div class="viewcal-legend-item">
+                    <div class="viewcal-legend-dot" style="background:#3b82f6;"></div>
+                    <span>Tasks</span>
+                </div>
+                <div class="viewcal-legend-item">
+                    <div class="viewcal-legend-dot" style="background:#f59e0b;"></div>
+                    <span>Reminders</span>
+                </div>
+                <div class="viewcal-legend-item">
+                    <div class="viewcal-legend-dot" style="background:#10b981;"></div>
+                    <span>Google Calendar</span>
+                </div>
+                <div class="viewcal-legend-item">
+                    <div class="viewcal-legend-dot" style="background:#ef4444;"></div>
+                    <span>Conflicts</span>
+                </div>
+            </div>
+        </div>
+
+        @if (conflicts.Count > 0)
+        {
+            <div class="viewcal-conflict-panel">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                    <h4 style="margin:0;">⚠ @conflicts.Count Conflict@(conflicts.Count == 1 ? "" : "s") Detected</h4>
+                    <form asp-action="RefreshConflictsNow" method="post" style="margin:0;">
+                        <button type="submit" class="viewcal-btn-ignore" style="font-size:12px;padding:5px 12px;">
+                            ↻ Check for Changes
+                        </button>
+                    </form>
+                </div>
+
+                @foreach (var c in conflicts)
+                {
+                    var itemLabel    = c.StudyPlannerTitle.Length > 0 ? c.StudyPlannerTitle : "Study Session";
+                    var conflictDate = c.ConflictStart.ToLocalTime().ToString("ddd, dd MMM");
+                    var isTask       = c.StudyPlannerItemType == "Task";
+
+                    // Values for pre-filling the Choose Date modal
+                    var suggestedDate  = c.SuggestedNewStart.HasValue
+                        ? c.SuggestedNewStart.Value.ToString("yyyy-MM-dd") : "";
+                    var suggestedTime  = (!isTask && c.SuggestedNewStart.HasValue)
+                        ? c.SuggestedNewStart.Value.ToLocalTime().ToString("HH:mm") : "09:00";
+                    var suggestedLabel = !c.SuggestedNewStart.HasValue ? "" : isTask
+                        ? c.SuggestedNewStart.Value.ToString("ddd, dd MMM yyyy")
+                        : c.SuggestedNewStart.Value.ToLocalTime().ToString("ddd dd MMM, h:mm tt");
+
+                    <div class="viewcal-conflict-item">
+                        <div class="viewcal-conflict-info">
+                            <div>
+                                <strong>@itemLabel</strong>
+                                &nbsp;conflicts with&nbsp;
+                                <strong>@c.ConflictingEventTitle</strong>
+                                &nbsp;on <strong>@conflictDate</strong>
+                            </div>
+                            @if (c.SuggestedNewStart.HasValue)
+                            {
+                                <div class="viewcal-conflict-suggestion">
+                                    💡 Suggested: @suggestedLabel
+                                </div>
+                            }
+                        </div>
+
+                        <div class="viewcal-conflict-actions">
+                            @if (c.SuggestedNewStart.HasValue)
+                            {
+                                <form asp-action="AcceptSuggestion" method="post">
+                                    <input type="hidden" name="conflictId" value="@c.CalendarConflictId" />
+                                    <button type="submit" class="viewcal-btn-accept">✓ Accept</button>
+                                </form>
+                            }
+                            <button type="button" class="viewcal-btn-choose"
+                                    data-conflict-id="@c.CalendarConflictId"
+                                    data-task-title="@itemLabel"
+                                    data-conflict-with="@c.ConflictingEventTitle"
+                                    data-suggested-label="@suggestedLabel"
+                                    data-is-task="@isTask.ToString().ToLower()"
+                                    data-suggested-date="@suggestedDate"
+                                    data-suggested-time="@suggestedTime"
+                                    onclick="rmOpen(this)">
+                                Choose Date
+                            </button>
+                            <form asp-action="IgnoreConflict" method="post">
+                                <input type="hidden" name="conflictId" value="@c.CalendarConflictId" />
+                                <button type="submit" class="viewcal-btn-ignore">Ignore</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (conflicts.Count == 0)
+        {
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+                        background:#f0fdf4;border:1px solid #86efac;border-radius:8px;
+                        padding:12px 18px;margin-bottom:16px;">
+                <span style="color:#166534;font-size:14px;">✓ No conflicts detected with your Google Calendar.</span>
+                <form asp-action="RefreshConflictsNow" method="post" style="margin:0;">
+                    <button type="submit" class="viewcal-btn-ignore" style="font-size:12px;padding:5px 12px;">
+                        ↻ Check for Changes
+                    </button>
+                </form>
+            </div>
+        }
+
+        <div id="calendar-container">
+            <div id="calendar"></div>
+        </div>
+
+        </div>
+    </main>
+</div>
+
+<!-- ── Reschedule Modal ──────────────────────────────────────────────── -->
+<div class="rm-overlay" id="rm-overlay" onclick="rmOverlayClick(event)">
+    <div class="rm-box">
+        <h3 class="rm-title">Reschedule Study Session</h3>
+
+        <!-- Conflict details -->
+        <div class="rm-conflict-box">
+            <div class="rm-task" id="rm-task-title"></div>
+            <div class="rm-clash">Conflicts with: <strong id="rm-conflict-with"></strong></div>
+        </div>
+
+        <!-- AI suggested time (hidden if no suggestion) -->
+        <div class="rm-suggestion-box" id="rm-suggestion-box">
+            💡 Suggested: <strong id="rm-suggested-label"></strong>
+        </div>
+
+        <!-- Date picker -->
+        <div class="rm-field">
+            <label for="rm-date">New Date</label>
+            <input type="date" id="rm-date" />
+        </div>
+
+        <!-- Time pickers (hidden for tasks, shown for reminders) -->
+        <div class="rm-two-col" id="rm-time-row">
+            <div class="rm-field">
+                <label for="rm-start-time">Start Time</label>
+                <input type="time" id="rm-start-time" value="09:00" />
+            </div>
+            <div class="rm-field">
+                <label for="rm-end-time">End Time</label>
+                <input type="time" id="rm-end-time" value="10:00" />
+            </div>
+        </div>
+
+        <!-- Conflict warning (shown if chosen time is busy) -->
+        <div class="rm-warning-box" id="rm-warning-box">
+            ⚠ This time conflicts with: <strong id="rm-warning-event"></strong>. Please choose another time.
+        </div>
+
+        <!-- General error -->
+        <div class="rm-error-box" id="rm-error-box" id="rm-error-msg"></div>
+
+        <div class="rm-footer">
+            <button type="button" class="rm-btn-cancel" onclick="rmClose()">Cancel</button>
+            <button type="button" class="rm-btn-confirm" id="rm-confirm-btn" onclick="rmSave()">
+                Confirm Reschedule
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="viewcal-tooltip" id="cal-tooltip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var calendarEl = document.getElementById('calendar');
+        var tooltip    = document.getElementById('cal-tooltip');
+
+        var calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: 'dayGridMonth',
+            headerToolbar: {
+                left:   'prev,next today',
+                center: 'title',
+                right:  'dayGridMonth,timeGridWeek,timeGridDay'
+            },
+            height: 'auto',
+            events: function (info, successCallback, failureCallback) {
+                var url = '/Calendar/GetCalendarEvents?start=' +
+                    encodeURIComponent(info.startStr) +
+                    '&end=' + encodeURIComponent(info.endStr);
+                fetch(url)
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) { successCallback(data); })
+                    .catch(function () { failureCallback(); });
+            },
+            eventMouseEnter: function (info) {
+                var props = info.event.extendedProps;
+                var lines = ['<strong>' + info.event.title + '</strong>'];
+
+                if (props.type === 'task' && props.description)
+                    lines.push(props.description);
+                if (props.type === 'conflict')
+                    lines.push('Conflicts with: ' + props.conflictWith);
+                if (props.type === 'google')
+                    lines.push('Google Calendar event');
+                if (props.type === 'reminder')
+                    lines.push('Study reminder');
+
+                tooltip.innerHTML = lines.join('<br>');
+                tooltip.style.display = 'block';
+            },
+            eventMouseLeave: function () {
+                tooltip.style.display = 'none';
+            },
+            eventDidMount: function (info) {
+                if (info.event.extendedProps.type === 'conflict') {
+                    info.el.style.fontWeight = '600';
+                }
+            }
+        });
+
+        document.addEventListener('mousemove', function (e) {
+            tooltip.style.left = (e.clientX + 14) + 'px';
+            tooltip.style.top  = (e.clientY + 14) + 'px';
+        });
+
+        calendar.render();
+    });
+</script>
+
+<script>
+    // ── Reschedule modal ────────────────────────────────────────────────────
+
+    var _rmConflictId = null;
+    var _rmIsTask     = false;
+
+    // Called when "Choose Date" is clicked — reads data-* attributes from the button
+    function rmOpen(btn) {
+        _rmConflictId = btn.dataset.conflictId;
+        _rmIsTask     = btn.dataset.isTask === 'true';
+
+        document.getElementById('rm-task-title').textContent    = btn.dataset.taskTitle;
+        document.getElementById('rm-conflict-with').textContent = btn.dataset.conflictWith;
+
+        var sugBox = document.getElementById('rm-suggestion-box');
+        if (btn.dataset.suggestedLabel) {
+            document.getElementById('rm-suggested-label').textContent = btn.dataset.suggestedLabel;
+            sugBox.style.display = 'block';
+        } else {
+            sugBox.style.display = 'none';
+        }
+
+        // Pre-fill date + time from the AI suggestion (student can change it)
+        var dateInput = document.getElementById('rm-date');
+        if (btn.dataset.suggestedDate) dateInput.value = btn.dataset.suggestedDate;
+        else dateInput.value = '';
+
+        document.getElementById('rm-start-time').value = btn.dataset.suggestedTime || '09:00';
+
+        // Auto-calculate end time = start + 1 hour
+        var startVal = document.getElementById('rm-start-time').value;
+        document.getElementById('rm-end-time').value = addHour(startVal);
+
+        // Show/hide time pickers: tasks are all-day, reminders have a specific time
+        document.getElementById('rm-time-row').style.display = _rmIsTask ? 'none' : 'flex';
+
+        // Reset feedback areas
+        document.getElementById('rm-warning-box').style.display = 'none';
+        document.getElementById('rm-error-box').style.display   = 'none';
+        document.getElementById('rm-confirm-btn').disabled      = false;
+        document.getElementById('rm-confirm-btn').textContent   = 'Confirm Reschedule';
+
+        document.getElementById('rm-overlay').classList.add('open');
+    }
+
+    function rmClose() {
+        document.getElementById('rm-overlay').classList.remove('open');
+        _rmConflictId = null;
+    }
+
+    // Close if user clicks outside the modal box
+    function rmOverlayClick(e) {
+        if (e.target === document.getElementById('rm-overlay')) rmClose();
+    }
+
+    // Hide warnings when the student changes any field
+    ['rm-date', 'rm-start-time', 'rm-end-time'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('change', function () {
+            document.getElementById('rm-warning-box').style.display = 'none';
+            document.getElementById('rm-error-box').style.display   = 'none';
+            // Auto-update end time when start changes (keep 1-hour duration)
+            if (id === 'rm-start-time') {
+                document.getElementById('rm-end-time').value = addHour(this.value);
+            }
+        });
+    });
+
+    // Helper: add 1 hour to a "HH:mm" string
+    function addHour(timeStr) {
+        if (!timeStr) return '10:00';
+        var parts = timeStr.split(':');
+        var h = parseInt(parts[0], 10);
+        var m = parts[1];
+        h = (h + 1) % 24;
+        return (h < 10 ? '0' : '') + h + ':' + m;
+    }
+
+    // Main save function — checks availability first, then saves
+    async function rmSave() {
+        var dateVal   = document.getElementById('rm-date').value;
+        var startTime = document.getElementById('rm-start-time').value || '09:00';
+        var endTime   = document.getElementById('rm-end-time').value   || '10:00';
+
+        if (!dateVal) {
+            showRmError('Please select a date before confirming.');
+            return;
+        }
+
+        var btn = document.getElementById('rm-confirm-btn');
+        btn.disabled    = true;
+        btn.textContent = 'Checking availability…';
+        document.getElementById('rm-warning-box').style.display = 'none';
+        document.getElementById('rm-error-box').style.display   = 'none';
+
+        // Build proposed start/end for the availability check
+        var proposedStart = _rmIsTask ? (dateVal + 'T00:00:00') : (dateVal + 'T' + startTime);
+        var proposedEnd   = _rmIsTask ? (dateVal + 'T23:59:59') : (dateVal + 'T' + endTime);
+
+        // ── Step 1: check Google Calendar availability ───────────────────
+        try {
+            var checkResp = await fetch(
+                '/Calendar/CheckTimeConflict?proposedStart=' + encodeURIComponent(proposedStart) +
+                '&proposedEnd=' + encodeURIComponent(proposedEnd)
+            );
+            var checkData = await checkResp.json();
+
+            if (!checkData.isFree) {
+                // The time is busy — show warning, re-enable button so student can pick a different time
+                var warnEl = document.getElementById('rm-warning-box');
+                document.getElementById('rm-warning-event').textContent =
+                    checkData.conflictingEvent || 'another calendar event';
+                warnEl.style.display = 'block';
+                btn.disabled    = false;
+                btn.textContent = 'Confirm Reschedule';
+                return;
+            }
+        } catch (e) {
+            // Google Calendar unavailable — still allow saving
+        }
+
+        // ── Step 2: save the reschedule ──────────────────────────────────
+        btn.textContent = 'Saving…';
+
+        var body = new FormData();
+        body.append('conflictId',    _rmConflictId);
+        body.append('newDate',       dateVal);
+        body.append('newStartTime',  startTime);
+        body.append('newEndTime',    endTime);
+
+        try {
+            var saveResp = await fetch('/Calendar/RescheduleConflict', { method: 'POST', body: body });
+            var saveData = await saveResp.json();
+
+            if (saveData.success) {
+                // If Google Calendar sync failed, store the warning so we can show it after reload.
+                // We use sessionStorage because an AJAX response can't set TempData.
+                if (saveData.googleError) {
+                    sessionStorage.setItem('gcalWarning', saveData.googleError);
+                }
+                rmClose();
+                window.location.reload();
+            } else {
+                showRmError(saveData.error || 'Could not reschedule. Please try again.');
+                btn.disabled    = false;
+                btn.textContent = 'Confirm Reschedule';
+            }
+        } catch (e) {
+            showRmError('Network error. Please try again.');
+            btn.disabled    = false;
+            btn.textContent = 'Confirm Reschedule';
+        }
+    }
+
+    function showRmError(msg) {
+        var el = document.getElementById('rm-error-box');
+        el.textContent   = msg;
+        el.style.display = 'block';
+    }
+
+    // After a reload following the Choose Date modal, show any Google sync warning that
+    // was stored in sessionStorage (TempData can't be used from an AJAX endpoint).
+    document.addEventListener('DOMContentLoaded', function () {
+        var warning = sessionStorage.getItem('gcalWarning');
+        if (warning) {
+            sessionStorage.removeItem('gcalWarning');
+            var banner = document.getElementById('gcal-warning-banner');
+            document.getElementById('gcal-warning-text').textContent = warning;
+            banner.style.display = 'flex';
+        }
+    });
+</script>

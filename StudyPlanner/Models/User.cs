@@ -19,5 +19,7 @@ namespace StudyPlanner.Models
         public DateTime CreatedAt { get; set; }
 
         public DateTime? LastLoginAt { get; set; }
+
+        public string? ProfilePicturePath { get; set; }
     }
 }

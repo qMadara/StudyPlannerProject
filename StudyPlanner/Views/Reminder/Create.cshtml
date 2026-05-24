@@ -5,92 +5,99 @@
 }
 
 <style>
-    header, footer {
-        display: none;
-    }
-
-    body {
-        margin-bottom: 0;
-    }
+    header, footer { display: none; }
 </style>
 
-<div class="reminder-wire-page">
-
-    <header class="reminder-wire-navbar">
-        <div class="reminder-wire-brand">StudyPlanner</div>
-
-        <nav class="reminder-wire-nav">
-            <a asp-controller="Home" asp-action="Index">Dashboard</a>
-            <a asp-controller="Module" asp-action="Index">Modules</a>
-            <a asp-controller="Task" asp-action="Index">Tasks</a>
-            <a asp-controller="StudySchedule" asp-action="Index">Schedule</a>
-            <a asp-controller="Progress" asp-action="Index">Progress</a>
-            <a asp-controller="Reminder" asp-action="Index" class="active">Reminders</a>
-            <a asp-controller="Settings" asp-action="Index">Settings</a>
+<div class="wire-dashboard">
+    <aside class="wire-sidebar">
+        <div class="wire-logo-box">
+            <img src="/images/logo.svg" alt="StudyPlanner" class="wire-logo" />
+            <div class="wire-brand">StudyPlanner</div>
+        </div>
+        <nav class="wire-nav">
+            <a asp-controller="Home" asp-action="Index" class="wire-nav-item">Dashboard</a>
+            <a asp-controller="Module" asp-action="Index" class="wire-nav-item">Modules</a>
+            <a asp-controller="ModuleMaterial" asp-action="SelectModule" class="wire-nav-item">Materials</a>
+            <a asp-controller="Task" asp-action="Index" class="wire-nav-item">Tasks</a>
+            <a asp-controller="StudySchedule" asp-action="Index" class="wire-nav-item">Schedule</a>
+            <a asp-controller="Progress" asp-action="Index" class="wire-nav-item">Progress</a>
+            <a asp-controller="Reminder" asp-action="Index" class="wire-nav-item active">Reminders</a>
+            <a asp-controller="Calendar" asp-action="Index" class="wire-nav-item">Calendar Sync</a>
+            <a asp-controller="Settings" asp-action="Index" class="wire-nav-item">Settings</a>
         </nav>
-    </header>
 
-    <main class="reminder-wire-content">
+        <div class="wire-profile-box">
+            <div class="wire-profile-avatar"></div>
+            <div>
+                <div class="wire-profile-name">@User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value</div>
+                <a asp-controller="Account" asp-action="Logout" class="wire-profile-link" style="text-decoration:none;">Sign out</a>
+            </div>
+        </div>
+    </aside>
 
-        <h1>Add Reminder</h1>
-
-        <div class="add-reminder-layout">
-
-            <section class="add-reminder-card">
-                <div class="add-reminder-card-header">
-                    <h3>Create New Reminder</h3>
-                </div>
-
-                <form asp-action="Create" method="post" class="add-reminder-form">
-
-                    <div class="add-reminder-group">
-                        <label asp-for="TaskId">Task <span>*</span></label>
-                        <select asp-for="TaskId" asp-items="ViewBag.Tasks" class="add-reminder-input">
-                            <option value="">Select task</option>
-                        </select>
-                        <span asp-validation-for="TaskId" class="validation-message"></span>
-                    </div>
-
-                    <div class="add-reminder-group">
-                        <label asp-for="ReminderDateTime">Reminder Date and Time <span>*</span></label>
-                        <input asp-for="ReminderDateTime" class="add-reminder-input" type="datetime-local" />
-                        <span asp-validation-for="ReminderDateTime" class="validation-message"></span>
-                    </div>
-
-                    <div class="add-reminder-group">
-                        <label asp-for="IsSent">Reminder Status</label>
-                        <select asp-for="IsSent" class="add-reminder-input">
-                            <option value="false">Not sent</option>
-                            <option value="true">Sent</option>
-                        </select>
-                        <span asp-validation-for="IsSent" class="validation-message"></span>
-                    </div>
-
-                    <div class="add-reminder-actions">
-                        <button type="submit" class="reminder-dark-btn">Save Reminder</button>
-                        <a asp-controller="Reminder" asp-action="Index" class="reminder-light-btn">Cancel</a>
-                    </div>
-
-                </form>
-            </section>
-
-            <aside class="add-reminder-side-card">
-                <h3>Reminder Tips</h3>
-
-                <div class="add-reminder-side-body">
-                    <p>
-                        Choose the task you want to be reminded about, then set the date and time.
-                    </p>
-
-                    <ul>
-                        <li>Use reminders for important deadlines.</li>
-                        <li>Set reminders before the actual due date.</li>
-                        <li>Check your reminders page regularly.</li>
-                    </ul>
-                </div>
-            </aside>
-
+    <main class="wire-main">
+        <div class="wire-topbar">
+            <h2>Add Reminder</h2>
         </div>
 
+        <div class="page-container">
+            <div class="add-reminder-layout">
+
+                <section class="add-reminder-card">
+                    <div class="add-reminder-card-header">
+                        <h3>Create New Reminder</h3>
+                    </div>
+
+                    <form asp-action="Create" method="post" class="add-reminder-form">
+
+                        <div class="add-reminder-group">
+                            <label asp-for="TaskId">Task <span>*</span></label>
+                            <select asp-for="TaskId" asp-items="ViewBag.Tasks" class="add-reminder-input">
+                                <option value="">Select task</option>
+                            </select>
+                            <span asp-validation-for="TaskId" class="validation-message"></span>
+                        </div>
+
+                        <div class="add-reminder-group">
+                            <label asp-for="ReminderDateTime">Reminder Date and Time <span>*</span></label>
+                            <input asp-for="ReminderDateTime" class="add-reminder-input" type="datetime-local" />
+                            <span asp-validation-for="ReminderDateTime" class="validation-message"></span>
+                        </div>
+
+                        <div class="add-reminder-group">
+                            <label asp-for="IsSent">Reminder Status</label>
+                            <select asp-for="IsSent" class="add-reminder-input">
+                                <option value="false">Not sent</option>
+                                <option value="true">Sent</option>
+                            </select>
+                            <span asp-validation-for="IsSent" class="validation-message"></span>
+                        </div>
+
+                        <div class="add-reminder-actions">
+                            <button type="submit" class="reminder-dark-btn">Save Reminder</button>
+                            <a asp-controller="Reminder" asp-action="Index" class="reminder-light-btn">Cancel</a>
+                        </div>
+
+                    </form>
+                </section>
+
+                <aside class="add-reminder-side-card">
+                    <h3>Reminder Tips</h3>
+
+                    <div class="add-reminder-side-body">
+                        <p>
+                            Choose the task you want to be reminded about, then set the date and time.
+                        </p>
+
+                        <ul>
+                            <li>Use reminders for important deadlines.</li>
+                            <li>Set reminders before the actual due date.</li>
+                            <li>Check your reminders page regularly.</li>
+                        </ul>
+                    </div>
+                </aside>
+
+            </div>
+        </div>
     </main>
 </div>

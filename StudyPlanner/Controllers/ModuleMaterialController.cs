@@ -344,7 +344,7 @@ namespace StudyPlanner.Controllers
             return RedirectToAction("Index", new { moduleId });
         }
 
-        // ── File text extraction helpers ──────────────────────────────────────
+        // File text extraction helpers
 
         private async Task<string> ExtractTextFromFile(IFormFile file)
         {
